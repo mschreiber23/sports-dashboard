@@ -10,6 +10,7 @@ import useSportsDaySelection from '../hooks/useSportsDay';
 import { formatSportsDateLabel, sportsDayStr, toDateStr } from '../utils/sportsDay';
 import { finalStatusLabel } from './TeamRow';
 import { nflScoreSituation } from '../utils/nflScoreSituation';
+import { formatClock, shownClock, syncLiveClocks, withLiveClock } from '../utils/liveClock';
 
 function getScore(c) {
   const s = c?.score;
@@ -45,7 +46,7 @@ function MiniDiamond({ onFirst, onSecond, onThird }) {
 }
 
 /* ── Compact ticker card ──────────────────────────────── */
-function TickerCard({ game, sport, myTeamIds, mlbScore, nhlScore }) {
+function TickerCard({ game, sport, myTeamIds, mlbScore, nhlScore, liveDetail, liveClock }) {
   const navigate = useNavigate();
   const comp = game.competitions?.[0];
   const competitors = comp?.competitors || [];
@@ -101,9 +102,7 @@ function TickerCard({ game, sport, myTeamIds, mlbScore, nhlScore }) {
         <span className="ticker-live"><span className="live-dot" />{
           sport === 'mlb' && mlbScore?.inning && mlbScore?.inningHalf
             ? `${mlbScore.inningHalf === 'Bottom' ? 'BOT' : 'TOP'} ${mlbScore.inning}`
-          : sport === 'nhl' && nhlScore?.period
-            ? `${nhlScore.periodType === 'OT' ? 'OT' : `P${nhlScore.period}`} ${nhlScore.clock}`
-            : shortDetail
+          : liveDetail || shortDetail
         }</span>
         {broadcast && <span className="ticker-broadcast">{broadcast}</span>}
       </div>
@@ -136,8 +135,8 @@ function TickerCard({ game, sport, myTeamIds, mlbScore, nhlScore }) {
           ) : sport === 'nhl' ? (
             nhlScore?.ppTeam
               ? <span className="ticker-down-dist">⚡ PP – {nhlScore.ppTeam}</span>
-              : nhlScore?.clock
-              ? <span className="ticker-outs">{nhlScore.clock} left</span>
+              : (liveClock || nhlScore?.clock)
+              ? <span className="ticker-outs">{liveClock || nhlScore.clock} left</span>
               : null
           ) : (
             <>
@@ -179,7 +178,7 @@ function TickerCard({ game, sport, myTeamIds, mlbScore, nhlScore }) {
 }
 
 /* ── Full grid card — same design as ticker, just larger ── */
-function GridCard({ game, sport, myTeamIds, mlbScore, nhlScore }) {
+function GridCard({ game, sport, myTeamIds, mlbScore, nhlScore, liveDetail, liveClock }) {
   const navigate = useNavigate();
   const comp = game.competitions?.[0];
   const competitors = comp?.competitors || [];
@@ -224,7 +223,7 @@ function GridCard({ game, sport, myTeamIds, mlbScore, nhlScore }) {
   if (isLive) return (
     <button className={`grid-card grid-card-live ${isMine ? 'grid-card-mine' : ''}`} onClick={() => navigate(`/boxscore/${sport}/${game.id}`)}>
       <div className="grid-card-top">
-        <span className="grid-live"><span className="live-dot" />{shortDetail}</span>
+        <span className="grid-live"><span className="live-dot" />{liveDetail || shortDetail}</span>
         {broadcast && <span className="grid-broadcast">{broadcast}</span>}
       </div>
       <div className="grid-card-teams">
@@ -242,8 +241,8 @@ function GridCard({ game, sport, myTeamIds, mlbScore, nhlScore }) {
         {sport === 'nhl' ? (
           nhlScore?.ppTeam
             ? <span className="grid-outs">⚡ PP – {nhlScore.ppTeam}</span>
-            : nhlScore?.clock
-            ? <span className="grid-outs">{nhlScore.clock} left</span>
+            : (liveClock || nhlScore?.clock)
+            ? <span className="grid-outs">{liveClock || nhlScore.clock} left</span>
             : null
         ) : (
           <>
@@ -412,7 +411,8 @@ export default function TodaysScores({ compact = false, onCollapse }) {
   const [loading, setLoading] = useState(() => !readSbCache(defaultSport, todayDateStr));
   const [expanded, setExpanded] = useState(false);
   const [editOrder, setEditOrder] = useState(false);
-  const pollRef = useRef(null);
+  const [tick, setTick] = useState(() => Date.now());
+  const clockRef = useRef(new Map());
 
   // Date navigation. "Today" is the previous slate until noon Eastern.
   const { selectedDate, setSelectedDate, sportsToday, isToday } = useSportsDaySelection();
@@ -449,14 +449,15 @@ export default function TodaysScores({ compact = false, onCollapse }) {
     const dateStr = toDateStr(selectedDate);
     const isNfl = activeSport === 'nfl';
     const ck = `sb_${activeSport}_${isNfl ? `week_${getNflWeekInfo(selectedDate)?.week}_${getNflWeekInfo(selectedDate)?.seasontype}` : dateStr}`;
+    let stopped = false;
+    let haveGames = false;
+    let lastCache = 0;
+    let timer = null;
 
-    // Seed from cache immediately if sport/date changed
     const cached = readSbCache(activeSport, dateStr);
-    if (cached) { setRawGames(cached); setLoading(false); }
+    if (cached) { setRawGames(cached); setLoading(false); haveGames = true; }
     else { setLoading(true); }
-
     setMlbScores({});
-    clearInterval(pollRef.current);
 
     const load = () => {
       const fetcher = isNfl
@@ -464,31 +465,67 @@ export default function TodaysScores({ compact = false, onCollapse }) {
         : getScoreboard(activeSport, dateStr);
       return fetcher
         .then((evts) => {
+          if (stopped) return evts;
+          haveGames = true;
           setRawGames(evts);
-          rememberLocal(ck, JSON.stringify({ ts: Date.now(), data: evts }));
+          if (Date.now() - lastCache > 15000) {
+            lastCache = Date.now();
+            rememberLocal(ck, JSON.stringify({ ts: Date.now(), data: evts }));
+          }
           if (!isNfl) {
             refreshMlbScores.current(evts);
             refreshNhlScores.current(evts);
           }
           return evts;
         })
-        .catch(() => { setRawGames([]); return []; });
+        .catch(() => {
+          if (!stopped && !haveGames) setRawGames([]);
+          return [];
+        });
     };
 
-    load().finally(() => setLoading(false));
+    const run = () => {
+      const started = Date.now();
+      load().then((evts) => {
+        if (stopped) return;
+        setLoading(false);
+        const live = isToday && (evts || []).some((game) => game.competitions?.[0]?.status?.type?.state === 'in');
+        const wait = live ? Math.max(250, 1000 - (Date.now() - started)) : 30000;
+        timer = setTimeout(run, wait);
+      });
+    };
 
-    pollRef.current = setInterval(async () => {
-      const evts = await load();
-      if (!isNfl) {
-        await refreshMlbScores.current(evts);
-        await refreshNhlScores.current(evts);
-      }
-    }, 30000);
-
-    return () => clearInterval(pollRef.current);
-  }, [activeSport, selectedDate]);
+    run();
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [activeSport, selectedDate, isToday]);
 
   const liveCount = games.filter((g) => g.competitions?.[0]?.status?.type?.state === 'in').length;
+  const clocks = useMemo(() => {
+    const next = syncLiveClocks(clockRef.current, isToday ? rawGames : [], isToday ? nhlScores : {}, Date.now());
+    clockRef.current = next;
+    return next;
+  }, [rawGames, nhlScores, tick, isToday]);
+
+  useEffect(() => {
+    if (!isToday || liveCount === 0) return undefined;
+    const id = setInterval(() => setTick(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [isToday, liveCount]);
+
+  function readout(game) {
+    const status = game.competitions?.[0]?.status;
+    const short = status?.type?.shortDetail || '';
+    if (!isToday || status?.type?.state !== 'in') return { detail: short, clock: '' };
+    const nhl = activeSport === 'nhl' ? nhlScores[game.id] : null;
+    const sample = nhl?.clock ? clocks.get(`nhl:${game.id}`) : clocks.get(game.id);
+    const seconds = shownClock(sample, Date.now());
+    const clock = seconds == null ? (nhl?.clock || '') : formatClock(seconds);
+    if (nhl?.period) {
+      const period = nhl.periodType === 'SO' ? 'SO' : nhl.periodType === 'OT' ? 'OT' : `P${nhl.period}`;
+      return { detail: `${period} ${clock}`.trim(), clock };
+    }
+    return { detail: withLiveClock(short, seconds), clock };
+  }
 
   return (
     <section className="section ts-section">
@@ -533,9 +570,12 @@ export default function TodaysScores({ compact = false, onCollapse }) {
         <div className="ts-ticker-scroll">
           {loading && [1,2,3,4].map((i) => <div key={i} className="ticker-skeleton" />)}
           {!loading && games.length === 0 && <span className="ts-no-games">No games</span>}
-          {!loading && games.map((game) => (
-            <TickerCard key={game.id} game={game} sport={activeSport} myTeamIds={myTeamIds} mlbScore={mlbScores[game.id]} nhlScore={nhlScores[game.id]} />
-          ))}
+          {!loading && games.map((game) => {
+            const live = readout(game);
+            return (
+              <TickerCard key={game.id} game={game} sport={activeSport} myTeamIds={myTeamIds} mlbScore={mlbScores[game.id]} nhlScore={nhlScores[game.id]} liveDetail={live.detail} liveClock={live.clock} />
+            );
+          })}
         </div>
       </div>
 
@@ -550,9 +590,12 @@ export default function TodaysScores({ compact = false, onCollapse }) {
             <button className="btn-ghost btn-sm" onClick={() => setExpanded(false)}>Close</button>
           </div>
           <div className="scores-grid">
-            {games.map((game) => (
-              <GridCard key={game.id} game={game} sport={activeSport} myTeamIds={myTeamIds} mlbScore={mlbScores[game.id]} nhlScore={nhlScores[game.id]} />
-            ))}
+            {games.map((game) => {
+              const live = readout(game);
+              return (
+                <GridCard key={game.id} game={game} sport={activeSport} myTeamIds={myTeamIds} mlbScore={mlbScores[game.id]} nhlScore={nhlScores[game.id]} liveDetail={live.detail} liveClock={live.clock} />
+              );
+            })}
           </div>
         </div>
       )}
