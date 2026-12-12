@@ -10,7 +10,7 @@ import useSportsDaySelection from '../hooks/useSportsDay';
 import { formatSportsDateLabel, sportsDayStr, toDateStr } from '../utils/sportsDay';
 import { finalStatusLabel } from './TeamRow';
 import { nflScoreSituation } from '../utils/nflScoreSituation';
-import { formatClock, shownClock, syncLiveClocks, withLiveClock } from '../utils/liveClock';
+import { formatClock, isPeriodBreak, nhlClockLine, shownClock, syncLiveClocks, withLiveClock } from '../utils/liveClock';
 
 function getScore(c) {
   const s = c?.score;
@@ -135,8 +135,8 @@ function TickerCard({ game, sport, myTeamIds, mlbScore, nhlScore, liveDetail, li
           ) : sport === 'nhl' ? (
             nhlScore?.ppTeam
               ? <span className="ticker-down-dist">⚡ PP – {nhlScore.ppTeam}</span>
-              : (liveClock || nhlScore?.clock)
-              ? <span className="ticker-outs">{liveClock || nhlScore.clock} left</span>
+              : liveClock
+              ? <span className="ticker-outs">{liveClock} left</span>
               : null
           ) : (
             <>
@@ -241,8 +241,8 @@ function GridCard({ game, sport, myTeamIds, mlbScore, nhlScore, liveDetail, live
         {sport === 'nhl' ? (
           nhlScore?.ppTeam
             ? <span className="grid-outs">⚡ PP – {nhlScore.ppTeam}</span>
-            : (liveClock || nhlScore?.clock)
-            ? <span className="grid-outs">{liveClock || nhlScore.clock} left</span>
+            : liveClock
+            ? <span className="grid-outs">{liveClock} left</span>
             : null
         ) : (
           <>
@@ -314,13 +314,15 @@ async function fetchNhlLiveScores(dateStr, espnGames) {
         period,
         periodType: pType,
         clock: ng.clock?.timeRemaining || '',
+        running: ng.clock?.running === true,
+        inIntermission: ng.clock?.inIntermission === true,
         state: ng.gameState,
         ppTeam,
         nhlGameId: ng.id,
       };
     }
     return map;
-  } catch { return {}; }
+  } catch { return null; }
 }
 
 /* ── MLB live score overlay via MLB Stats API ───────────
@@ -439,9 +441,12 @@ export default function TodaysScores({ compact = false, onCollapse }) {
   };
 
   const refreshNhlScores = useRef(null);
+  const nhlReq = useRef(0);
   refreshNhlScores.current = async (evts) => {
     if (activeSport !== 'nhl' || !isToday || !evts.length) return;
+    const req = ++nhlReq.current;
     const scores = await fetchNhlLiveScores(toDateStr(selectedDate), evts);
+    if (!scores || req !== nhlReq.current) return;
     setNhlScores(scores);
   };
 
@@ -517,13 +522,20 @@ export default function TodaysScores({ compact = false, onCollapse }) {
     const short = status?.type?.shortDetail || '';
     if (!isToday || status?.type?.state !== 'in') return { detail: short, clock: '' };
     const nhl = activeSport === 'nhl' ? nhlScores[game.id] : null;
-    const sample = nhl?.clock ? clocks.get(`nhl:${game.id}`) : clocks.get(game.id);
-    const seconds = shownClock(sample, Date.now());
-    const clock = seconds == null ? (nhl?.clock || '') : formatClock(seconds);
-    if (nhl?.period) {
-      const period = nhl.periodType === 'SO' ? 'SO' : nhl.periodType === 'OT' ? 'OT' : `P${nhl.period}`;
-      return { detail: `${period} ${clock}`.trim(), clock };
+    if (activeSport === 'nhl') {
+      const hold = clocks.get(`break:${game.id}`);
+      if (nhl?.inIntermission || (hold?.holding && !nhl?.running)) {
+        const line = nhlClockLine(nhl, null, Date.now());
+        return { detail: line?.detail || hold?.detail || short, clock: '' };
+      }
+      if (nhl?.period) {
+        return nhlClockLine(nhl, clocks.get(`nhl:${game.id}`), Date.now()) || { detail: short, clock: '' };
+      }
+      if (isPeriodBreak(status) || hold?.holding) return { detail: hold?.detail || short, clock: '' };
     }
+    const sample = clocks.get(game.id);
+    const seconds = shownClock(sample, Date.now());
+    const clock = seconds == null ? '' : formatClock(seconds);
     return { detail: withLiveClock(short, seconds), clock };
   }
 
