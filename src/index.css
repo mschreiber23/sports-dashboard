@@ -5958,6 +5958,49 @@ thead .dfs-sticky-player {
 .me-email { font-size: 14px; color: var(--text2); word-break: break-all; }
 
 .me-section { margin-bottom: 32px; }
+.nhl-alert-card {
+  background: #0f0f13;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+.nhl-alert-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.nhl-alert-title { font-size: 15px; font-weight: 700; color: var(--text); }
+.nhl-alert-sub { font-size: 13px; color: var(--text2); margin-top: 4px; line-height: 1.35; }
+.nhl-alert-note {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text2);
+}
+.nhl-alert-switch {
+  width: 48px;
+  height: 28px;
+  border-radius: 999px;
+  border: none;
+  background: #2a2a33;
+  position: relative;
+  flex-shrink: 0;
+  padding: 0;
+}
+.nhl-alert-switch i {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s ease;
+}
+.nhl-alert-switch.on { background: var(--accent); }
+.nhl-alert-switch.on i { transform: translateX(20px); }
+.nhl-alert-switch:disabled { opacity: 0.5; }
 .me-section-title {
   font-size: 13px;
   font-weight: 700;
