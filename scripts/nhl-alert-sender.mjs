@@ -13,6 +13,13 @@ import {
 const PUBLIC_KEY = 'BN83Dpq3qaMrCWdJF9Y4CcXZSmKtCa5gqSmBSXz9Z11YM30fbLLG_M6ssJWodNY49Ud9oYJJ7Dxkks_BmvGj5Pw';
 const SUBS_PATH = new URL('../alert-subs.local', import.meta.url);
 const KEYS_PATH = new URL('../vapid.local', import.meta.url);
+const TEST_PATH = new URL('../alert-test.local', import.meta.url);
+const TEST_PAYLOAD = {
+  title: 'Shribely test',
+  body: 'This is a test. Lock-screen alerts are reaching this phone.',
+  tag: 'nhl-close-test',
+  url: '/#/me',
+};
 
 function loadState() {
   try {
@@ -50,11 +57,50 @@ function store() {
   console.log('phones', state.subs.length);
 }
 
+function testArmed() {
+  try { return JSON.parse(fs.readFileSync(TEST_PATH, 'utf8')).pending === true; }
+  catch { return false; }
+}
+
+function clearTest() {
+  fs.writeFileSync(TEST_PATH, JSON.stringify({ pending: false }));
+}
+
+async function sendTest(subs) {
+  if (!testArmed() || subs.length === 0) return;
+  let delivered = 0;
+  for (const sub of subs) {
+    try {
+      await webpush.sendNotification(
+        { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+        JSON.stringify(TEST_PAYLOAD),
+        { TTL: 120, urgency: 'high' },
+      );
+      delivered += 1;
+    } catch (err) {
+      const code = err?.statusCode;
+      console.log('test', code || 'error');
+      if (code === 400 || code === 403 || code === 404 || code === 410) dropDead(sub.endpoint);
+    }
+  }
+  if (delivered > 0) {
+    clearTest();
+    saveState(state);
+    console.log('test sent', delivered);
+  }
+}
+
 channel.on('broadcast', { event: 'sub' }, ({ payload }) => {
   const next = rememberSubscription(state.subs, payload);
-  if (JSON.stringify(next) === JSON.stringify(state.subs)) return;
+  if (JSON.stringify(next) === JSON.stringify(state.subs)) {
+    if (payload?.endpoint) {
+      try { console.log('ignored', new URL(payload.endpoint).hostname); } catch { console.log('ignored'); }
+    }
+    return;
+  }
   state.subs = next;
   store();
+  sendTest(state.subs);
 });
 
 channel.on('broadcast', { event: 'drop' }, ({ payload }) => {
