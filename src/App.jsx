@@ -92,7 +92,7 @@ function AppShell({ userId }) {
         <div className="app-body">
           <HistoryPages render={appRoutes} />
         </div>
-        <NhlCloseWatcher />
+        <NhlCloseWatcher userId={userId} />
         <BottomNav />
         <EdgeScrollbar />
         </div>

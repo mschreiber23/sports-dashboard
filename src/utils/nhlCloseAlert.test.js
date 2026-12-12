@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CLOSE_WATCH_MS, alertsFromEspn, alertsFromNhl, closeWatchHot, noteAlert } from './nhlCloseAlert.js';
+import {
+  CLOSE_WATCH_MS,
+  alertStatusCopy,
+  alertsFromEspn,
+  alertsFromNhl,
+  closeWatchHot,
+  forgetSubscription,
+  noteAlert,
+  rememberSubscription,
+  unsentSubscriptions,
+} from './nhlCloseAlert.js';
 
 const DATE = '2026-12-11';
 
@@ -112,4 +122,25 @@ test('the same game is only fresh once', () => {
   assert.equal(first.fresh, true);
   const again = noteAlert(first, '2026-12-11:NSH:CGY', DATE);
   assert.equal(again.fresh, false);
+});
+
+test('only a real phone push endpoint is kept', () => {
+  const apple = { endpoint: 'https://web.push.apple.com/Qtest', p256dh: 'p', auth: 'a' };
+  const kept = rememberSubscription([], apple);
+  assert.equal(kept.length, 1);
+  assert.equal(rememberSubscription(kept, { endpoint: 'https://example.com/push', p256dh: 'p', auth: 'a' }).length, 1);
+  assert.equal(forgetSubscription(kept, apple.endpoint).length, 0);
+  assert.equal(unsentSubscriptions(kept, []).length, 1);
+  assert.equal(unsentSubscriptions(kept, [apple.endpoint]).length, 0);
+});
+
+test('a registered phone is told the alert works while the phone is locked', () => {
+  const locked = alertStatusCopy({ on: true, subscribed: true, lockScreen: true, homeScreen: false, checking: false });
+  assert.match(locked, /locked/);
+  assert.equal(/while Shribely is open/i.test(locked), false);
+  const waiting = alertStatusCopy({ on: true, subscribed: false, lockScreen: false, homeScreen: false, checking: false });
+  assert.match(waiting, /lock-screen alert/);
+  assert.equal(/while Shribely is open/i.test(waiting), false);
+  const safari = alertStatusCopy({ on: true, subscribed: false, homeScreen: true, checking: false });
+  assert.match(safari, /Home Screen app/);
 });

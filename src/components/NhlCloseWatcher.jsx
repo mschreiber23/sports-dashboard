@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { getScoreboard } from '../api/espn';
 import { CLOSE_WATCH_MS, alertDate, alertsFromEspn, closeWatchHot, noteAlert } from '../utils/nhlCloseAlert';
-import { nhlAlertEnabled, showCloseAlert } from '../utils/webPush';
+import { ensureLockScreenSubscription, nhlAlertEnabled, showCloseAlert } from '../utils/webPush';
 
 const STORE_KEY = 'nhl_close_alerted_v1';
 const IDLE_MS = 10000;
@@ -14,7 +14,14 @@ function writeRecord(record) {
   try { localStorage.setItem(STORE_KEY, JSON.stringify({ date: record.date, ids: record.ids })); } catch { /* ignore */ }
 }
 
-export default function NhlCloseWatcher() {
+export default function NhlCloseWatcher({ userId }) {
+  useEffect(() => {
+    ensureLockScreenSubscription(userId);
+    const refresh = () => { ensureLockScreenSubscription(userId); };
+    window.addEventListener('nhl-alert-change', refresh);
+    return () => window.removeEventListener('nhl-alert-change', refresh);
+  }, [userId]);
+
   useEffect(() => {
     let stopped = false;
     let timer = null;

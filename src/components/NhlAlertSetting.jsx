@@ -1,23 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { alertStatusCopy } from '../utils/nhlCloseAlert';
 import {
   disableNhlAlert,
   enableNhlAlert,
+  ensureLockScreenSubscription,
   iosNeedsHomeScreen,
-  lockScreenSenderReady,
   nhlAlertEnabled,
 } from '../utils/webPush';
-
-function statusCopy({ on, pushState, blocked, unsupported, lockScreen, homeScreen }) {
-  if (unsupported) return 'This browser can’t send phone alerts.';
-  if (blocked) return 'Notifications are blocked. On iPhone, allow them in Settings → Notifications → Shribely.';
-  if (!on) return 'Off. Turn it on and the phone can buzz for a close game, including when the screen is locked.';
-  if (homeScreen) return 'On for when Shribely is open. Add it to your Home Screen, then turn this on again there, or a locked iPhone will stay quiet.';
-  if (lockScreen) return 'On. This phone gets the alert while it’s locked. Shribely doesn’t have to be open.';
-  if (pushState === 'saved') return 'On while Shribely is open. Lock-screen delivery isn’t connected yet, so a locked phone will stay quiet.';
-  if (pushState === 'local') return 'On while Shribely is open. This phone couldn’t register for a lock-screen alert.';
-  return 'On. You’ll get the alert while Shribely is open.';
-}
 
 function initialAlertState() {
   const homeScreen = iosNeedsHomeScreen();
@@ -37,7 +27,8 @@ export default function NhlAlertSetting() {
   const { user } = useAuth();
   const initial = initialAlertState();
   const [on, setOn] = useState(initial.on);
-  const [pushState, setPushState] = useState('unknown');
+  const [subscribed, setSubscribed] = useState(false);
+  const [checking, setChecking] = useState(initial.on);
   const [blocked, setBlocked] = useState(initial.blocked);
   const [unsupported, setUnsupported] = useState(initial.unsupported);
   const [lockScreen, setLockScreen] = useState(false);
@@ -47,9 +38,19 @@ export default function NhlAlertSetting() {
   useEffect(() => {
     if (!on) return undefined;
     let stopped = false;
-    lockScreenSenderReady().then((ready) => { if (!stopped) setLockScreen(ready); });
-    return () => { stopped = true; };
-  }, [on]);
+    const mark = () => { if (!stopped) setLockScreen(true); };
+    window.addEventListener('nhl-alert-lock-ready', mark);
+    ensureLockScreenSubscription(user?.id).then((result) => {
+      if (stopped) return;
+      setSubscribed(Boolean(result?.subscribed));
+      setChecking(false);
+      setHomeScreen(iosNeedsHomeScreen());
+    });
+    return () => {
+      stopped = true;
+      window.removeEventListener('nhl-alert-lock-ready', mark);
+    };
+  }, [on, user?.id]);
 
   const toggle = async () => {
     if (busy || unsupported) return;
@@ -57,13 +58,15 @@ export default function NhlAlertSetting() {
       setBusy(true);
       await disableNhlAlert();
       setOn(false);
-      setPushState('unknown');
+      setSubscribed(false);
+      setChecking(false);
       setLockScreen(false);
       setBusy(false);
       return;
     }
     setBusy(true);
     setOn(true);
+    setChecking(true);
     const result = await enableNhlAlert(user?.id);
     setBusy(false);
     if (!result.ok) {
@@ -72,12 +75,12 @@ export default function NhlAlertSetting() {
       setOn(false);
       return;
     }
-    setPushState(result.saved ? 'saved' : 'local');
+    setSubscribed(Boolean(result.subscribed));
+    setChecking(false);
     setHomeScreen(iosNeedsHomeScreen());
-    if (result.saved) setLockScreen(await lockScreenSenderReady());
   };
 
-  const copy = statusCopy({ on, pushState, blocked, unsupported, lockScreen, homeScreen });
+  const copy = alertStatusCopy({ on, subscribed, blocked, unsupported, lockScreen, homeScreen, checking });
 
   return (
     <section className="me-section">

@@ -115,3 +115,44 @@ export function noteAlert(record, id, date) {
   if (ids.includes(id)) return { date, ids, fresh: false };
   return { date, ids: ids.concat(id).slice(-40), fresh: true };
 }
+
+function pushHostOk(endpoint) {
+  try {
+    const host = new URL(endpoint).hostname;
+    return host === 'web.push.apple.com'
+      || host === 'fcm.googleapis.com'
+      || host === 'updates.push.services.mozilla.com'
+      || host.endsWith('.notify.windows.com');
+  } catch {
+    return false;
+  }
+}
+
+export function rememberSubscription(subs, payload) {
+  const list = Array.isArray(subs) ? subs : [];
+  if (!payload || typeof payload.endpoint !== 'string' || typeof payload.p256dh !== 'string' || typeof payload.auth !== 'string') return list;
+  if (!pushHostOk(payload.endpoint)) return list;
+  const next = list.filter((sub) => sub.endpoint !== payload.endpoint);
+  next.push({ endpoint: payload.endpoint, p256dh: payload.p256dh, auth: payload.auth });
+  return next.slice(-40);
+}
+
+export function forgetSubscription(subs, endpoint) {
+  return (Array.isArray(subs) ? subs : []).filter((sub) => sub.endpoint !== endpoint);
+}
+
+export function unsentSubscriptions(subs, sent) {
+  const done = new Set(sent || []);
+  return (Array.isArray(subs) ? subs : []).filter((sub) => sub?.endpoint && !done.has(sub.endpoint));
+}
+
+export function alertStatusCopy({ on, subscribed, blocked, unsupported, lockScreen, homeScreen, checking }) {
+  if (unsupported) return 'This browser can’t send phone alerts.';
+  if (blocked) return 'Notifications are blocked. On iPhone, allow them in Settings → Notifications → Shribely.';
+  if (!on) return 'Off. Turn it on and the phone can buzz for a close game, including when the screen is locked.';
+  if (homeScreen) return 'Add Shribely to your Home Screen, then turn this on there. A locked iPhone gets the alert from the Home Screen app.';
+  if (checking) return 'On. Checking this phone’s lock-screen registration.';
+  if (lockScreen && subscribed) return 'On. This phone gets the alert while it’s locked. Shribely doesn’t have to be open.';
+  if (subscribed) return 'On. This phone is registered for lock-screen alerts.';
+  return 'On. This phone couldn’t register for a lock-screen alert. Turn the switch off and on once.';
+}
