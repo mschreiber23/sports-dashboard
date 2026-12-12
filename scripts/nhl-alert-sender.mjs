@@ -14,12 +14,27 @@ const PUBLIC_KEY = 'BN83Dpq3qaMrCWdJF9Y4CcXZSmKtCa5gqSmBSXz9Z11YM30fbLLG_M6ssJWo
 const SUBS_PATH = new URL('../alert-subs.local', import.meta.url);
 const KEYS_PATH = new URL('../vapid.local', import.meta.url);
 const TEST_PATH = new URL('../alert-test.local', import.meta.url);
-const TEST_PAYLOAD = {
+function pushBody({ title, body, tag, url }) {
+  return {
+    web_push: 8030,
+    notification: {
+      title,
+      body,
+      navigate: `https://shribely.com${url || '/#/scores'}`,
+    },
+    title,
+    body,
+    tag,
+    url: url || '/#/scores',
+  };
+}
+
+const TEST_PAYLOAD = pushBody({
   title: 'Shribely test',
   body: 'This is a test. Lock-screen alerts are reaching this phone.',
   tag: 'nhl-close-test',
   url: '/#/me',
-};
+});
 
 function loadState() {
   try {
@@ -143,7 +158,7 @@ async function deliver(alert, date) {
     try {
       await webpush.sendNotification(
         { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-        JSON.stringify({ title: alert.title, body: alert.body, tag: alert.tag, url: alert.url }),
+        JSON.stringify(pushBody(alert)),
         { TTL: 60, urgency: 'high' },
       );
       delivered.add(sub.endpoint);

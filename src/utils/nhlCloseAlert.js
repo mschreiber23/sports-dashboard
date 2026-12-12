@@ -120,6 +120,7 @@ function pushHostOk(endpoint) {
   try {
     const host = new URL(endpoint).hostname;
     return host === 'web.push.apple.com'
+      || host.endsWith('.push.apple.com')
       || host === 'fcm.googleapis.com'
       || host === 'updates.push.services.mozilla.com'
       || host.endsWith('.notify.windows.com');
@@ -154,5 +155,5 @@ export function alertStatusCopy({ on, subscribed, blocked, unsupported, lockScre
   if (checking) return 'On. Checking this phone’s lock-screen registration.';
   if (lockScreen && subscribed) return 'On. This phone gets the alert while it’s locked. Shribely doesn’t have to be open.';
   if (subscribed) return 'On. This phone is registered for lock-screen alerts.';
-  return 'On. This phone couldn’t register for a lock-screen alert. Turn the switch off and on once.';
+  return 'Tap Send a test. That registers this phone for alerts while it is locked.';
 }

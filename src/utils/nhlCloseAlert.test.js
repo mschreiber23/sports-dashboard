@@ -139,7 +139,9 @@ test('a registered phone is told the alert works while the phone is locked', () 
   assert.match(locked, /locked/);
   assert.equal(/while Shribely is open/i.test(locked), false);
   const waiting = alertStatusCopy({ on: true, subscribed: false, lockScreen: false, homeScreen: false, checking: false });
-  assert.match(waiting, /lock-screen alert/);
+  assert.match(waiting, /Send a test/);
+  const apple = rememberSubscription([], { endpoint: 'https://web.push.apple.com/Q', p256dh: 'p', auth: 'a' });
+  assert.equal(rememberSubscription(apple, { endpoint: 'https://api.push.apple.com/Q2', p256dh: 'p', auth: 'a' }).length, 2);
   assert.equal(/while Shribely is open/i.test(waiting), false);
   const safari = alertStatusCopy({ on: true, subscribed: false, homeScreen: true, checking: false });
   assert.match(safari, /Home Screen app/);

@@ -96,6 +96,20 @@ async function serviceWorkerRegistration() {
 }
 
 async function obtainSubscription() {
+  const opts = {
+    userVisibleOnly: true,
+    applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+  };
+  if (typeof window !== 'undefined' && window.pushManager?.subscribe) {
+    try {
+      const existing = typeof window.pushManager.getSubscription === 'function'
+        ? await window.pushManager.getSubscription()
+        : null;
+      if (existing) return existing;
+      const sub = await window.pushManager.subscribe(opts);
+      if (sub) return sub;
+    } catch { /* the service worker path is next */ }
+  }
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null;
   const reg = await serviceWorkerRegistration();
   if (!reg?.pushManager) return null;
@@ -173,6 +187,7 @@ async function runEnsure(userId, options = {}) {
 }
 
 export async function enableNhlAlert(userId, options = {}) {
+  postAlertEvent('status', { reason: options.test ? 'tap' : 'enable' });
   if (!('Notification' in window)) return { ok: false, reason: 'unsupported' };
   const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
   if (perm !== 'granted') return { ok: false, reason: perm === 'denied' ? 'blocked' : 'dismissed' };
@@ -242,3 +257,5 @@ export async function lockScreenSenderReady() {
     return false;
   }
 }
+
+if (typeof window !== 'undefined') postAlertEvent('status', { reason: 'boot' });
