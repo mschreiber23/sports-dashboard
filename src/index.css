@@ -5978,6 +5978,16 @@ thead .dfs-sticky-player {
   line-height: 1.4;
   color: var(--text2);
 }
+.nhl-alert-test {
+  margin-top: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+.nhl-alert-test:disabled { opacity: 0.5; }
 .nhl-alert-switch {
   width: 48px;
   height: 28px;

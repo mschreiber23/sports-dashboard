@@ -66,8 +66,8 @@ function clearTest() {
   fs.writeFileSync(TEST_PATH, JSON.stringify({ pending: false }));
 }
 
-async function sendTest(subs) {
-  if (!testArmed() || subs.length === 0) return;
+async function sendTest(subs, force = false) {
+  if ((!force && !testArmed()) || subs.length === 0) return;
   let delivered = 0;
   for (const sub of subs) {
     try {
@@ -92,15 +92,22 @@ async function sendTest(subs) {
 
 channel.on('broadcast', { event: 'sub' }, ({ payload }) => {
   const next = rememberSubscription(state.subs, payload);
-  if (JSON.stringify(next) === JSON.stringify(state.subs)) {
+  const kept = next.some((sub) => sub.endpoint === payload?.endpoint);
+  if (!kept) {
     if (payload?.endpoint) {
       try { console.log('ignored', new URL(payload.endpoint).hostname); } catch { console.log('ignored'); }
     }
     return;
   }
+  const changed = JSON.stringify(next) !== JSON.stringify(state.subs);
   state.subs = next;
-  store();
-  sendTest(state.subs);
+  if (changed) store();
+  if (payload?.test === true || testArmed()) sendTest(state.subs, true);
+});
+
+channel.on('broadcast', { event: 'status' }, ({ payload }) => {
+  const reason = String(payload?.reason || '').slice(0, 40);
+  if (reason) console.log('phone', reason);
 });
 
 channel.on('broadcast', { event: 'drop' }, ({ payload }) => {

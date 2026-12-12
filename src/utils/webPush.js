@@ -85,9 +85,19 @@ async function saveSubscription(userId, sub) {
   return !error;
 }
 
+async function serviceWorkerRegistration() {
+  if (!('serviceWorker' in navigator)) return null;
+  const current = await navigator.serviceWorker.getRegistration();
+  if (current) {
+    current.update().catch(() => {});
+    return current;
+  }
+  return withTimeout(navigator.serviceWorker.ready, PUSH_WAIT_MS);
+}
+
 async function obtainSubscription() {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null;
-  const reg = await withTimeout(navigator.serviceWorker.ready, PUSH_WAIT_MS);
+  const reg = await serviceWorkerRegistration();
   if (!reg?.pushManager) return null;
   const existing = await withTimeout(reg.pushManager.getSubscription(), 8000);
   if (existing) return existing;
@@ -97,48 +107,77 @@ async function obtainSubscription() {
   }), PUSH_WAIT_MS);
 }
 
-async function announceSubscription(sub) {
-  const channel = await alertChannel();
-  if (!channel) return false;
+async function postAlertEvent(event, payload) {
+  const base = import.meta.env.VITE_SUPABASE_URL;
+  const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  if (!base || !key) return false;
+  try {
+    const res = await fetch(`${base}/realtime/v1/api/broadcast/nhl-close-alert/events/${event}`, {
+      method: 'POST',
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+    return res.status === 202;
+  } catch {
+    return false;
+  }
+}
+
+async function announceSubscription(sub, test) {
   const json = sub.toJSON();
   if (!json?.endpoint || !json.keys?.p256dh || !json.keys?.auth) return false;
-  const sent = await channel.send({
-    type: 'broadcast',
-    event: 'sub',
-    payload: { endpoint: json.endpoint, p256dh: json.keys.p256dh, auth: json.keys.auth },
+  return postAlertEvent('sub', {
+    endpoint: json.endpoint,
+    p256dh: json.keys.p256dh,
+    auth: json.keys.auth,
+    test: test === true,
   });
-  await channel.send({ type: 'broadcast', event: 'hello', payload: {} });
-  return sent === 'ok';
 }
 
 let flight = null;
 
-export function ensureLockScreenSubscription(userId) {
-  if (!flight) flight = runEnsure(userId).finally(() => { flight = null; });
+export function ensureLockScreenSubscription(userId, options = {}) {
+  if (options.test) return runEnsure(userId, options);
+  if (!flight) flight = runEnsure(userId, options).finally(() => { flight = null; });
   return flight;
 }
 
-async function runEnsure(userId) {
-  if (!nhlAlertEnabled()) return { subscribed: false, saved: false, published: false };
-  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
+async function runEnsure(userId, options = {}) {
+  const report = (reason) => postAlertEvent('status', { reason });
+  if (!options.skipEnabledCheck && !nhlAlertEnabled()) {
     return { subscribed: false, saved: false, published: false };
   }
-  if (iosNeedsHomeScreen()) return { subscribed: false, saved: false, published: false, reason: 'home-screen' };
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
+    report('permission');
+    return { subscribed: false, saved: false, published: false, reason: 'permission' };
+  }
+  if (iosNeedsHomeScreen()) {
+    report('home-screen');
+    return { subscribed: false, saved: false, published: false, reason: 'home-screen' };
+  }
   listenForLockScreenSender();
   const sub = await obtainSubscription();
-  if (!sub) return { subscribed: false, saved: false, published: false };
-  const published = await announceSubscription(sub);
+  if (!sub) {
+    report('no-push');
+    return { subscribed: false, saved: false, published: false, reason: 'no-push' };
+  }
+  const published = await announceSubscription(sub, options.test === true);
+  report(published ? 'subscribed' : 'not-published');
   let saved = false;
   try { saved = await saveSubscription(userId, sub); } catch { saved = false; }
   return { subscribed: true, saved, published };
 }
 
-export async function enableNhlAlert(userId) {
+export async function enableNhlAlert(userId, options = {}) {
   if (!('Notification' in window)) return { ok: false, reason: 'unsupported' };
-  const perm = await Notification.requestPermission();
+  const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
   if (perm !== 'granted') return { ok: false, reason: perm === 'denied' ? 'blocked' : 'dismissed' };
+  const result = await runEnsure(userId, { ...options, skipEnabledCheck: true });
   setNhlAlertEnabled(true);
-  const result = await ensureLockScreenSubscription(userId);
   return { ok: true, ...result };
 }
 
@@ -155,8 +194,7 @@ export async function disableNhlAlert() {
     const sub = await currentPushSubscription();
     const endpoint = sub?.endpoint;
     if (!endpoint) return;
-    const channel = await alertChannel();
-    if (channel) await channel.send({ type: 'broadcast', event: 'drop', payload: { endpoint } });
+    await postAlertEvent('drop', { endpoint });
     await sub.unsubscribe();
     await supabase.from('push_subscriptions').delete().eq('endpoint', endpoint);
   } catch { /* the local switch is already off */ }

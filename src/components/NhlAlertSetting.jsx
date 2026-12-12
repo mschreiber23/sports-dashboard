@@ -34,6 +34,7 @@ export default function NhlAlertSetting() {
   const [lockScreen, setLockScreen] = useState(false);
   const [homeScreen, setHomeScreen] = useState(initial.homeScreen);
   const [busy, setBusy] = useState(false);
+  const [testNote, setTestNote] = useState('');
 
   useEffect(() => {
     if (!on) return undefined;
@@ -80,7 +81,31 @@ export default function NhlAlertSetting() {
     setHomeScreen(iosNeedsHomeScreen());
   };
 
-  const copy = alertStatusCopy({ on, subscribed, blocked, unsupported, lockScreen, homeScreen, checking });
+  const sendTest = async () => {
+    if (busy || unsupported) return;
+    setBusy(true);
+    setOn(true);
+    setChecking(true);
+    setTestNote('');
+    const result = await enableNhlAlert(user?.id, { test: true });
+    setBusy(false);
+    if (!result.ok) {
+      setBlocked(result.reason === 'blocked');
+      setUnsupported(result.reason === 'unsupported');
+      setOn(false);
+      setChecking(false);
+      return;
+    }
+    setSubscribed(Boolean(result.subscribed));
+    setChecking(false);
+    setHomeScreen(iosNeedsHomeScreen());
+    if (result.subscribed && result.published) {
+      setLockScreen(true);
+      setTestNote('Test sent. Lock the phone. The banner says Shribely test.');
+    }
+  };
+
+  const copy = testNote || alertStatusCopy({ on, subscribed, blocked, unsupported, lockScreen, homeScreen, checking });
 
   return (
     <section className="me-section">
@@ -103,6 +128,9 @@ export default function NhlAlertSetting() {
           </button>
         </div>
         <p className="nhl-alert-note">{copy}</p>
+        <button type="button" className="nhl-alert-test" disabled={busy || unsupported} onClick={sendTest}>
+          Send a test
+        </button>
       </div>
     </section>
   );
