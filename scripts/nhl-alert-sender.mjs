@@ -1,0 +1,151 @@
+import fs from 'node:fs';
+import webpush from 'web-push';
+import { createClient } from '@supabase/supabase-js';
+import {
+  alertDate,
+  alertsFromNhl,
+  forgetSubscription,
+  noteAlert,
+  rememberSubscription,
+  unsentSubscriptions,
+} from '../src/utils/nhlCloseAlert.js';
+
+const PUBLIC_KEY = 'BN83Dpq3qaMrCWdJF9Y4CcXZSmKtCa5gqSmBSXz9Z11YM30fbLLG_M6ssJWodNY49Ud9oYJJ7Dxkks_BmvGj5Pw';
+const SUBS_PATH = new URL('../alert-subs.local', import.meta.url);
+const KEYS_PATH = new URL('../vapid.local', import.meta.url);
+
+function loadState() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(SUBS_PATH, 'utf8'));
+    return { subs: parsed.subs || [], record: parsed.record || null, sent: parsed.sent || {} };
+  } catch {
+    return { subs: [], record: null, sent: {} };
+  }
+}
+
+function saveState(state) {
+  fs.writeFileSync(SUBS_PATH, JSON.stringify(state));
+}
+
+const keys = JSON.parse(fs.readFileSync(KEYS_PATH, 'utf8'));
+if (keys.publicKey !== PUBLIC_KEY) {
+  console.log('vapid public key mismatch');
+  process.exit(1);
+}
+webpush.setVapidDetails('mailto:alerts@shribely.com', keys.publicKey, keys.privateKey);
+
+const url = process.env.VITE_SUPABASE_URL;
+const key = process.env.VITE_SUPABASE_ANON_KEY;
+if (!url || !key) {
+  console.log('missing supabase env');
+  process.exit(1);
+}
+
+const state = loadState();
+const supabase = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+const channel = supabase.channel('nhl-close-alert');
+
+function store() {
+  saveState(state);
+  console.log('phones', state.subs.length);
+}
+
+channel.on('broadcast', { event: 'sub' }, ({ payload }) => {
+  const next = rememberSubscription(state.subs, payload);
+  if (JSON.stringify(next) === JSON.stringify(state.subs)) return;
+  state.subs = next;
+  store();
+});
+
+channel.on('broadcast', { event: 'drop' }, ({ payload }) => {
+  if (!payload?.endpoint) return;
+  state.subs = forgetSubscription(state.subs, payload.endpoint);
+  store();
+});
+
+channel.on('broadcast', { event: 'hello' }, () => {
+  channel.send({ type: 'broadcast', event: 'ready', payload: { t: Date.now() } }).catch(() => {});
+});
+
+channel.subscribe((status) => {
+  console.log('channel', status);
+  if (status === 'SUBSCRIBED') {
+    channel.send({ type: 'broadcast', event: 'ready', payload: { t: Date.now() } }).catch(() => {});
+  }
+});
+
+setInterval(() => {
+  channel.send({ type: 'broadcast', event: 'ready', payload: { t: Date.now() } }).catch(() => {});
+}, 8000);
+
+function dropDead(endpoint) {
+  state.subs = forgetSubscription(state.subs, endpoint);
+}
+
+async function deliver(alert, date) {
+  const pending = unsentSubscriptions(state.subs, state.sent[alert.id]);
+  if (pending.length === 0) return false;
+  const delivered = new Set(state.sent[alert.id] || []);
+  await Promise.all(pending.map(async (sub) => {
+    try {
+      await webpush.sendNotification(
+        { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+        JSON.stringify({ title: alert.title, body: alert.body, tag: alert.tag, url: alert.url }),
+        { TTL: 60, urgency: 'high' },
+      );
+      delivered.add(sub.endpoint);
+    } catch (err) {
+      const code = err?.statusCode;
+      if (code === 400 || code === 403 || code === 404 || code === 410) dropDead(sub.endpoint);
+      else console.log('push', code || 'error');
+    }
+  }));
+  state.sent[alert.id] = [...delivered];
+  const still = unsentSubscriptions(state.subs, state.sent[alert.id]);
+  if (state.subs.length > 0 && still.length === 0) {
+    const next = noteAlert(state.record, alert.id, date);
+    state.record = { date: next.date, ids: next.ids };
+    delete state.sent[alert.id];
+    console.log('sent', alert.id, delivered.size);
+  }
+  return true;
+}
+
+async function poll() {
+  const res = await fetch('https://api-web.nhle.com/v1/score/now');
+  if (!res.ok) {
+    console.log('nhl', res.status);
+    return;
+  }
+  const data = await res.json();
+  const date = alertDate();
+  const alerts = alertsFromNhl(data.games || [], date);
+  let changed = false;
+  for (const alert of alerts) {
+    const next = noteAlert(state.record, alert.id, date);
+    if (!next.fresh) continue;
+    if (state.subs.length === 0) continue;
+    const did = await deliver(alert, date);
+    changed = changed || did;
+  }
+  const prefix = `${date}:`;
+  for (const id of Object.keys(state.sent)) {
+    if (!id.startsWith(prefix)) {
+      delete state.sent[id];
+      changed = true;
+    }
+  }
+  if (changed) saveState(state);
+}
+
+async function loop() {
+  while (true) {
+    const started = Date.now();
+    try { await poll(); } catch (err) { console.log('poll', err?.message || 'error'); }
+    const wait = Math.max(200, 1000 - (Date.now() - started));
+    await new Promise((resolve) => setTimeout(resolve, wait));
+  }
+}
+
+console.log('sender up', state.subs.length);
+loop();

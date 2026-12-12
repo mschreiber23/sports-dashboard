@@ -142,3 +142,32 @@ CREATE POLICY "Users can manage their own prop trades"
   FOR ALL
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
+
+-- Phone alerts for a close NHL game. Each signed-in user saves their own device.
+-- The alert job reads every row with the service role.
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  endpoint    TEXT PRIMARY KEY,
+  user_id     UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+  p256dh      TEXT NOT NULL,
+  auth        TEXT NOT NULL,
+  enabled     BOOLEAN NOT NULL DEFAULT true,
+  updated_at  TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE push_subscriptions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users can manage their own push subscriptions" ON push_subscriptions;
+CREATE POLICY "Users can manage their own push subscriptions"
+  ON push_subscriptions
+  FOR ALL
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+-- One row per game so a close third period only notifies once.
+CREATE TABLE IF NOT EXISTS nhl_close_alerts (
+  game_id     TEXT PRIMARY KEY,
+  body        TEXT,
+  sent_at     TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE nhl_close_alerts ENABLE ROW LEVEL SECURITY;

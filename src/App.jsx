@@ -7,6 +7,7 @@ import { RecentPlayersProvider } from './context/RecentPlayersContext';
 import { BottomNav, TopNav } from './components/Nav';
 import EdgeScrollbar from './components/EdgeScrollbar';
 import InstallBanner from './components/InstallBanner';
+import NhlCloseWatcher from './components/NhlCloseWatcher';
 import MyTeams from './components/MyTeams';
 import PlayerRoster from './components/PlayerRoster';
 import TodaysScores from './components/TodaysScores';
@@ -91,6 +92,7 @@ function AppShell({ userId }) {
         <div className="app-body">
           <HistoryPages render={appRoutes} />
         </div>
+        <NhlCloseWatcher userId={userId} />
         <BottomNav />
         <EdgeScrollbar />
         </div>
