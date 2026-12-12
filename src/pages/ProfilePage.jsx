@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useFavorites } from '../context/FavoritesContext';
 import { adaptColorForDarkBg } from '../utils/colorUtils';
+import NhlAlertSetting from '../components/NhlAlertSetting';
 
 function darkUrl(url) {
   if (!url) return url;
@@ -26,6 +27,8 @@ export default function ProfilePage() {
           <button className="btn-ghost btn-sm" onClick={signOut}>Sign Out</button>
         </div>
       </div>
+
+      <NhlAlertSetting />
 
       {/* Favorite Teams */}
       <section className="me-section">

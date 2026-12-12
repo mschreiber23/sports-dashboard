@@ -1,0 +1,4 @@
+project_id = "zdfocpxjsizaqhyiwsff"
+
+[functions.nhl-close-alert]
+verify_jwt = false

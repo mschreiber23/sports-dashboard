@@ -38,6 +38,7 @@ export default defineConfig({
         // newer HTML document from the network while this worker still has the
         // previous bundle is what left the Home Screen app blank.
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        importScripts: ['push-sw.js'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/assets\//],
         runtimeCaching: [
