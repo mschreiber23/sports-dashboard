@@ -10,6 +10,7 @@ function normAbb(value) {
 
 export const CLOSE_SECONDS = 5 * 60;
 export const CLOSE_MARGIN = 2;
+export const CLOSE_WATCH_MS = 1000;
 
 function scoreValue(value) {
   if (value == null) return NaN;
@@ -88,6 +89,17 @@ export function closeAlert(game, isoDate) {
     body: `${game.awayAbbrev} ${game.away}, ${game.homeAbbrev} ${game.home} — ${clock} left in the 3rd`,
     url: '/#/scores',
   };
+}
+
+export function closeWatchHot(events) {
+  return (events || []).some((event) => {
+    const game = fromEspn(event);
+    return game.live
+      && Number(game.period) === 3
+      && !game.inIntermission
+      && game.periodType !== 'OT'
+      && game.periodType !== 'SO';
+  });
 }
 
 export function alertsFromEspn(events, isoDate) {

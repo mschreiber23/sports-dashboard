@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { alertsFromEspn, alertsFromNhl, noteAlert } from './nhlCloseAlert.js';
+import { CLOSE_WATCH_MS, alertsFromEspn, alertsFromNhl, closeWatchHot, noteAlert } from './nhlCloseAlert.js';
 
 const DATE = '2026-12-11';
 
@@ -76,6 +76,35 @@ test('espn end of period does not alert and a live third does', () => {
   assert.equal(alert.id, '2026-12-11:TBL:FLA');
   assert.equal(alert.body, 'TB 4, FLA 4 — 4:12 left in the 3rd');
   assert.equal(alertsFromEspn([ended], DATE).length, 0);
+});
+
+test('the watch checks every second once the third period is running', () => {
+  assert.equal(CLOSE_WATCH_MS, 1000);
+  const third = {
+    competitions: [{
+      status: { period: 3, clock: 600, displayClock: '10:00', type: { state: 'in', name: 'STATUS_IN_PROGRESS', shortDetail: '10:00 - 3rd' } },
+      competitors: [
+        { homeAway: 'away', score: '1', team: { abbreviation: 'NSH' } },
+        { homeAway: 'home', score: '1', team: { abbreviation: 'CGY' } },
+      ],
+    }],
+  };
+  const second = {
+    competitions: [{
+      status: { period: 2, clock: 30, displayClock: '0:30', type: { state: 'in', name: 'STATUS_IN_PROGRESS', shortDetail: '0:30 - 2nd' } },
+      competitors: [
+        { homeAway: 'away', score: '1', team: { abbreviation: 'NSH' } },
+        { homeAway: 'home', score: '1', team: { abbreviation: 'CGY' } },
+      ],
+    }],
+  };
+  assert.equal(closeWatchHot([third]), true);
+  assert.equal(closeWatchHot([second]), false);
+  const atFive = nhl({ clock: { secondsRemaining: 300, inIntermission: false } });
+  const justOver = nhl({ clock: { secondsRemaining: 301, inIntermission: false } });
+  assert.equal(alertsFromNhl([justOver], DATE).length, 0);
+  const [alert] = alertsFromNhl([atFive], DATE);
+  assert.equal(alert.body, 'NSH 4, CGY 5 — 5:00 left in the 3rd');
 });
 
 test('the same game is only fresh once', () => {

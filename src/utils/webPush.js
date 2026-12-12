@@ -9,6 +9,7 @@ export function nhlAlertEnabled() {
 
 export function setNhlAlertEnabled(on) {
   try { localStorage.setItem(NHL_ALERT_KEY, on ? 'on' : 'off'); } catch { /* private mode */ }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('nhl-alert-change'));
 }
 
 function urlBase64ToUint8Array(base64String) {

@@ -86,7 +86,7 @@ export default function NhlAlertSetting() {
         <div className="nhl-alert-row">
           <div>
             <div className="nhl-alert-title">NHL close games</div>
-            <div className="nhl-alert-sub">Within 2 goals, 5 minutes left in the 3rd.</div>
+            <div className="nhl-alert-sub">The second it is within 2 goals with 5:00 left in the 3rd.</div>
           </div>
           <button
             type="button"
