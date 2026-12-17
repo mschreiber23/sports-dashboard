@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Shribely</title>
+    <script>
+      (function () {
+        var url = new URL(window.location.href);
+        var dest = new URL('/', url.origin);
+        url.searchParams.forEach(function (value, key) {
+          dest.searchParams.set(key, value);
+        });
+        dest.hash = url.hash && url.hash !== '#' ? url.hash : '#/';
+        window.location.replace(dest.href);
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>
