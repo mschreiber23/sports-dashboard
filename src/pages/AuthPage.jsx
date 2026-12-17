@@ -1,13 +1,24 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 
+function takeCallbackError() {
+  try {
+    const saved = sessionStorage.getItem('auth_callback_error');
+    if (!saved) return '';
+    sessionStorage.removeItem('auth_callback_error');
+    return 'That confirmation link did not finish. Come back here and log in if you already tapped it.';
+  } catch {
+    return '';
+  }
+}
+
 export default function AuthPage() {
   const { signIn, signUp } = useAuth();
   const [mode, setMode]       = useState('login'); // 'login' | 'signup'
   const [email, setEmail]     = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [error, setError]     = useState('');
+  const [error, setError]     = useState(takeCallbackError);
   const [info, setInfo]       = useState('');
   const [busy, setBusy]       = useState(false);
 
@@ -29,7 +40,7 @@ export default function AuthPage() {
     try {
       if (mode === 'signup') {
         await signUp(email, password);
-        setInfo('Account created! Check your email to confirm, then log in.');
+        setInfo('Account created. Tap the link in your email. If that page doesn’t open, come back here and log in. The tap still confirms the account.');
         setMode('login');
       } else {
         await signIn(email, password);
