@@ -1876,6 +1876,18 @@ body {
   gap: 5px;
 }
 .ts-tab-active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.ts-tab-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  line-height: 1.15;
+}
+.ts-tab-games {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
 
 .ts-live-dot {
   width: 7px; height: 7px;

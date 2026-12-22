@@ -7,8 +7,22 @@ const BASE_SPORTS = [
   { key: 'nhl', label: 'NHL' },
 ];
 
-export default function SportLeagueTabs({ activeSport, onChange }) {
+function gameCountLabel(count) {
+  return count === 1 ? '1 game' : `${count} games`;
+}
+
+function TabLabel({ label, count }) {
+  return (
+    <span className="ts-tab-stack">
+      <span>{label}</span>
+      {count != null && <span className="ts-tab-games">{gameCountLabel(count)}</span>}
+    </span>
+  );
+}
+
+export default function SportLeagueTabs({ activeSport, onChange, gameCount = null }) {
   const soccer = isSoccer(activeSport);
+  const showCount = Number.isFinite(gameCount);
 
   const pick = (sport) => {
     if (isSoccer(sport)) rememberSoccerLeague(sport);
@@ -25,7 +39,7 @@ export default function SportLeagueTabs({ activeSport, onChange }) {
             className={`ts-tab ${activeSport === sport.key ? 'ts-tab-active' : ''}`}
             onClick={() => pick(sport.key)}
           >
-            {sport.label}
+            <TabLabel label={sport.label} count={showCount && activeSport === sport.key ? gameCount : null} />
           </button>
         ))}
         <button
@@ -45,7 +59,7 @@ export default function SportLeagueTabs({ activeSport, onChange }) {
               className={`ts-tab ${activeSport === league.key ? 'ts-tab-active' : ''}`}
               onClick={() => pick(league.key)}
             >
-              {league.short}
+              <TabLabel label={league.short} count={showCount && activeSport === league.key ? gameCount : null} />
             </button>
           ))}
         </div>
