@@ -185,7 +185,11 @@ export default function ScoresPage() {
         </div>
       </div>
 
-      <SportLeagueTabs activeSport={activeSport} onChange={handleSetSport} />
+      <SportLeagueTabs
+        activeSport={activeSport}
+        onChange={handleSetSport}
+        gameCount={loading ? null : rawGames.length}
+      />
 
       {loading && (
         <div className="teams-grid" style={{marginTop:12}}>
