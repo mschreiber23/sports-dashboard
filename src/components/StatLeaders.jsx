@@ -193,7 +193,7 @@ export default function StatLeaders({ embedded = false }) {
   const inner = (
     <>
       <div className="ts-tabs">
-        {Object.entries(SPORTS).map(([key, { label }]) => (
+        {Object.entries(SPORTS).filter(([key]) => CATEGORIES[key]).map(([key, { label }]) => (
           <button key={key} className={`ts-tab ${activeSport === key ? 'ts-tab-active' : ''}`} onClick={() => { setActiveSport(key); rememberSport(key); }}>
             {label}
           </button>

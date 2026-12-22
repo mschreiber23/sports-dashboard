@@ -3,7 +3,7 @@
 const KEY = 'shribely_last_sport_v1';
 const TICKER_KEY = 'ticker_last_sport_v1';
 const SCORES_KEY = 'scores_last_sport_v1';
-const KNOWN = new Set(['mlb', 'nba', 'nfl', 'nhl']);
+const KNOWN = new Set(['mlb', 'nba', 'nfl', 'nhl', 'epl', 'laliga', 'bundesliga', 'seriea', 'ligue1', 'ucl', 'uel', 'uecl']);
 
 function known(value) {
   const sport = String(value || '').toLowerCase();

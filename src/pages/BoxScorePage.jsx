@@ -8,6 +8,8 @@ import { buildMiLBComp, levelShort } from '../api/milb';
 import { finalStatusLabel } from '../components/TeamRow';
 import NbaBoxScore from '../components/NbaBoxScore';
 import NbaGamecast, { NbaPlayByPlay } from '../components/NbaGamecast';
+import SoccerMatch from './SoccerMatch';
+import { isSoccer } from '../utils/soccerLeagues';
 
 /* ─── Pitch metadata ─────────────────────────────────── */
 const PITCH_NAMES = {
@@ -3090,6 +3092,12 @@ function GameHeader({ competitors, status, sport, mlbTotals, mlbInningDisplay, m
 
 /* ─── Main Page ──────────────────────────────────────── */
 export default function BoxScorePage() {
+  const { sport } = useParams();
+  if (isSoccer(sport)) return <SoccerMatch />;
+  return <LeagueBoxScorePage />;
+}
+
+function LeagueBoxScorePage() {
   const { sport, gameId } = useParams();
   const navigate = useNavigate();
   const { data, loading, error } = useBoxScore(sport, gameId);

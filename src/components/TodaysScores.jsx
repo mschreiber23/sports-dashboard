@@ -7,7 +7,8 @@ import { useFavorites } from '../context/FavoritesContext';
 import { normNhlAbb } from '../hooks/useNhlLiveFeed';
 import { getNflWeekGames, getNflWeekInfo, getNflWeekLabel } from '../api/nfl';
 import useSportsDaySelection from '../hooks/useSportsDay';
-import { formatSportsDateLabel, sportsDayStr, toDateStr } from '../utils/sportsDay';
+import { easternCalendarDate, easternCalendarStr, formatSportsDateLabel, sameDay, sportsDayStr, toDateStr } from '../utils/sportsDay';
+import { isSoccer, SOCCER_LEAGUES } from '../utils/soccerLeagues';
 import { finalStatusLabel } from './TeamRow';
 import { nflScoreSituation } from '../utils/nflScoreSituation';
 import { formatClock, isPeriodBreak, nhlClockLine, shownClock, syncLiveClocks, withLiveClock } from '../utils/liveClock';
@@ -386,6 +387,7 @@ export default function TodaysScores({ compact = false, onCollapse }) {
   const { favorites, sportOrder, reorderSport } = useFavorites();
   const defaultSport = sportOrder[0] || 'mlb';
   const todayDateStr = sportsDayStr();
+  const soccerTodayStr = easternCalendarStr();
 
   // Restore last-selected sport from localStorage, fall back to sportOrder default
   const [activeSport, setActiveSport] = useState(() => {
@@ -407,7 +409,7 @@ export default function TodaysScores({ compact = false, onCollapse }) {
   }, [activeSport]);
 
   // Seed rawGames from cache immediately — zero flicker on remount
-  const [rawGames, setRawGames] = useState(() => readSbCache(activeSport, todayDateStr) || []);
+  const [rawGames, setRawGames] = useState(() => readSbCache(activeSport, isSoccer(activeSport) ? soccerTodayStr : todayDateStr) || []);
   const [mlbScores, setMlbScores] = useState({});
   const [nhlScores, setNhlScores] = useState({});
   const [loading, setLoading] = useState(() => !readSbCache(defaultSport, todayDateStr));
@@ -417,7 +419,19 @@ export default function TodaysScores({ compact = false, onCollapse }) {
   const clockRef = useRef(new Map());
 
   // Date navigation. "Today" is the previous slate until noon Eastern.
-  const { selectedDate, setSelectedDate, sportsToday, isToday } = useSportsDaySelection();
+  const { selectedDate, setSelectedDate, sportsToday, isToday: sportsTodaySelected } = useSportsDaySelection();
+  const soccer = isSoccer(activeSport);
+  const calendarToday = easternCalendarDate();
+  const dayToday = soccer ? calendarToday : sportsToday;
+  const isToday = soccer ? sameDay(selectedDate, calendarToday) : sportsTodaySelected;
+
+  useEffect(() => {
+    if (soccer && sameDay(selectedDate, sportsToday) && !sameDay(sportsToday, calendarToday)) {
+      setSelectedDate(calendarToday);
+    } else if (!soccer && sameDay(selectedDate, calendarToday) && !sameDay(calendarToday, sportsToday)) {
+      setSelectedDate(sportsToday);
+    }
+  }, [soccer, activeSport]);
   const shiftDate = (n) => setSelectedDate((d) => { const next = new Date(d); next.setDate(next.getDate() + n); return next; });
 
   const myTeamIds = favorites.teams.filter((t) => t.sport === activeSport).map((t) => t.team.id);
@@ -521,6 +535,7 @@ export default function TodaysScores({ compact = false, onCollapse }) {
     const status = game.competitions?.[0]?.status;
     const short = status?.type?.shortDetail || '';
     if (!isToday || status?.type?.state !== 'in') return { detail: short, clock: '' };
+    if (isSoccer(activeSport)) return { detail: status?.displayClock || short, clock: '' };
     const nhl = activeSport === 'nhl' ? nhlScores[game.id] : null;
     if (activeSport === 'nhl') {
       const hold = clocks.get(`break:${game.id}`);
@@ -550,8 +565,11 @@ export default function TodaysScores({ compact = false, onCollapse }) {
             value={activeSport}
             onChange={(e) => { handleSetActiveSport(e.target.value); setRawGames([]); }}
           >
-            {sportOrder.map((s) => (
+            {sportOrder.filter((s) => SPORTS[s] && !isSoccer(s)).map((s) => (
               <option key={s} value={s}>{SPORTS[s]?.label}</option>
+            ))}
+            {SOCCER_LEAGUES.map((league) => (
+              <option key={league.key} value={league.key}>{league.label}</option>
             ))}
           </select>
 
@@ -561,7 +579,7 @@ export default function TodaysScores({ compact = false, onCollapse }) {
             <span className="ts-date-label">
               {activeSport === 'nfl'
                 ? (getNflWeekLabel(getNflWeekInfo(selectedDate)) || formatSportsDateLabel(selectedDate, sportsToday))
-                : formatSportsDateLabel(selectedDate, sportsToday)}
+                : formatSportsDateLabel(selectedDate, dayToday)}
             </span>
             <button className="ts-date-btn" onClick={() => shiftDate(activeSport === 'nfl' ? 7 : 1)}>›</button>
           </div>
@@ -596,7 +614,7 @@ export default function TodaysScores({ compact = false, onCollapse }) {
         <div className="ts-expanded">
           <div className="ts-expanded-header">
             <span className="ts-expanded-title">
-              {SPORTS[activeSport]?.label} · {activeSport === 'nfl' ? (getNflWeekLabel(getNflWeekInfo(selectedDate)) || formatSportsDateLabel(selectedDate, sportsToday)) : formatSportsDateLabel(selectedDate, sportsToday)}
+              {SPORTS[activeSport]?.label} · {activeSport === 'nfl' ? (getNflWeekLabel(getNflWeekInfo(selectedDate)) || formatSportsDateLabel(selectedDate, dayToday)) : formatSportsDateLabel(selectedDate, dayToday)}
               {liveCount > 0 && <span className="ts-live-badge" style={{marginLeft:8}}><span className="ts-live-dot" />{liveCount} Live</span>}
             </span>
             <button className="btn-ghost btn-sm" onClick={() => setExpanded(false)}>Close</button>

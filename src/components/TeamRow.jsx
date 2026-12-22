@@ -46,7 +46,9 @@ function LogoImg({ team, className, style }) {
 }
 
 export function finalStatusLabel(status, upper = true) {
-  const detail = `${status?.type?.shortDetail || ''} ${status?.type?.detail || ''}`;
+  const short = String(status?.type?.shortDetail || '');
+  if (/^(FT|AET|FT-Pens|Pens)\b/i.test(short)) return upper ? short.toUpperCase() : short;
+  const detail = `${short} ${status?.type?.detail || ''}`;
   const mark = detail.match(/Final\/([A-Za-z0-9]+)/i)?.[1]?.toUpperCase() || '';
   const base = upper ? 'FINAL' : 'Final';
   return mark ? `${base} ${mark}` : base;

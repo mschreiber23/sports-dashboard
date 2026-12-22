@@ -2,11 +2,13 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getScoreboard, SPORTS } from '../api/espn';
 import { readLastSport, rememberSport } from '../utils/lastSport';
+import SportLeagueTabs from '../components/SportLeagueTabs';
+import { isSoccer } from '../utils/soccerLeagues';
 import { useFavorites } from '../context/FavoritesContext';
 import { MlbPreCard, MlbLiveCard, MlbFinalCard, SportPreCard, SportLiveCard, SportFinalCard, NhlFinalCard, NhlLiveCard } from '../components/TeamRow';
 import { adaptColorForDarkBg } from '../utils/colorUtils';
 import useSportsDaySelection from '../hooks/useSportsDay';
-import { formatSportsDateLabel, sportsDayDate, sportsDayStr, toDateStr, toIsoDate } from '../utils/sportsDay';
+import { easternCalendarDate, formatSportsDateLabel, sameDay, sportsDayDate, sportsDayStr, toDateStr, toIsoDate } from '../utils/sportsDay';
 const SPORT_LABELS = Object.fromEntries(Object.entries(SPORTS).map(([k,v]) => [k, v.label]));
 const AVAILABLE_SPORTS = ['mlb', 'nba', 'nfl', 'nhl'];
 
@@ -75,7 +77,19 @@ export default function ScoresPage() {
     return () => window.removeEventListener('shribely-sport', onSport);
   }, [activeSport]);
 
-  const { selectedDate, setSelectedDate, sportsToday, isToday } = useSportsDaySelection();
+  const { selectedDate, setSelectedDate, sportsToday, isToday: sportsTodaySelected } = useSportsDaySelection();
+  const soccer = isSoccer(activeSport);
+  const calendarToday = easternCalendarDate();
+  const dayToday = soccer ? calendarToday : sportsToday;
+  const isToday = soccer ? sameDay(selectedDate, calendarToday) : sportsTodaySelected;
+
+  useEffect(() => {
+    if (soccer && sameDay(selectedDate, sportsToday) && !sameDay(sportsToday, calendarToday)) {
+      setSelectedDate(calendarToday);
+    } else if (!soccer && sameDay(selectedDate, calendarToday) && !sameDay(calendarToday, sportsToday)) {
+      setSelectedDate(sportsToday);
+    }
+  }, [soccer, activeSport]);
   const [rawGames, setRawGames] = useState(() => {
     const ck = `${localStorage.getItem(SCORES_SPORT_KEY)||'mlb'}-${sportsDayStr()}`;
     return _sbCache[ck]?.events || [];
@@ -156,7 +170,7 @@ export default function ScoresPage() {
         <div className="sp-date-nav">
           <button className="sp-date-btn" onClick={() => shiftDate(-1)}>‹</button>
           <label className="sp-date-label">
-            {formatSportsDateLabel(selectedDate, sportsToday)}
+            {formatSportsDateLabel(selectedDate, dayToday)}
             <input
               type="date"
               className="sp-date-input"
@@ -166,21 +180,12 @@ export default function ScoresPage() {
           </label>
           <button className="sp-date-btn" onClick={() => shiftDate(1)}>›</button>
           {!isToday && (
-            <button className="sp-date-today" onClick={() => setSelectedDate(sportsDayDate())}>↩</button>
+            <button className="sp-date-today" onClick={() => setSelectedDate(soccer ? easternCalendarDate() : sportsDayDate())}>↩</button>
           )}
         </div>
       </div>
 
-      {/* Sport selector */}
-      <div className="scores-sport-tabs">
-        {AVAILABLE_SPORTS.map((sport) => (
-          <button key={sport}
-            className={`ts-tab ${activeSport===sport ? 'ts-tab-active' : ''}`}
-            onClick={() => handleSetSport(sport)}>
-            {SPORT_LABELS[sport] || sport.toUpperCase()}
-          </button>
-        ))}
-      </div>
+      <SportLeagueTabs activeSport={activeSport} onChange={handleSetSport} />
 
       {loading && (
         <div className="teams-grid" style={{marginTop:12}}>
@@ -191,7 +196,7 @@ export default function ScoresPage() {
       {!loading && games.length === 0 && (
         <div className="empty-state">
           <div className="empty-icon">🏟</div>
-          <p>No {SPORT_LABELS[activeSport] || activeSport.toUpperCase()} games on {formatSportsDateLabel(selectedDate, sportsToday).toLowerCase()}.</p>
+          <p>No {SPORT_LABELS[activeSport] || activeSport.toUpperCase()} games on {formatSportsDateLabel(selectedDate, dayToday).toLowerCase()}.</p>
         </div>
       )}
       {!loading && games.length > 0 && (

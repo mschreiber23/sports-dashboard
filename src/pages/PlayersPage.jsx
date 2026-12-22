@@ -1,17 +1,14 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useRecentPlayers } from '../context/RecentPlayersContext';
+import { isSoccer, soccerLeague, sportForSearchAthlete } from '../utils/soccerLeagues';
 
 const ESPN_SEARCH = 'https://site.api.espn.com/apis/search/v2';
 
 // ESPN leagueSlug → our route sport key
-const SLUG_TO_SPORT = {
-  mlb: 'mlb', nba: 'nba', nfl: 'nfl', nhl: 'nhl',
-  baseball: 'mlb', basketball: 'nba', football: 'nfl', hockey: 'nhl',
-};
-const SPORT_LABELS = { mlb: 'MLB', nba: 'NBA', nfl: 'NFL', nhl: 'NHL' };
+const SPORT_LABELS = { mlb: 'MLB', nba: 'NBA', nfl: 'NFL', nhl: 'NHL', soccer: 'Soccer' };
 const SPORT_COLORS = {
-  mlb: '#e74c3c', nba: '#f39c12', nfl: '#27ae60', nhl: '#3498db',
+  mlb: '#e74c3c', nba: '#f39c12', nfl: '#27ae60', nhl: '#3498db', soccer: '#1f8a4c',
 };
 
 // Extract ESPN athlete ID from uid string (e.g. "s:1~l:10~a:4918256")
@@ -24,7 +21,7 @@ function extractAthleteId(uid = '') {
 function PlayerCard({ player, onClick }) {
   const sport = player.sport;
   const color = SPORT_COLORS[sport] || '#0092ff';
-  const label = SPORT_LABELS[sport] || sport?.toUpperCase();
+  const label = SPORT_LABELS[sport] || soccerLeague(sport)?.short || sport?.toUpperCase();
   return (
     <button className="player-search-card" onClick={onClick}>
       <div className="player-search-avatar">
@@ -60,7 +57,7 @@ function ViewedGrid({ players, onClear, onRemoveOne }) {
       <div className="player-viewed-grid">
         {players.map((p) => {
           const color = SPORT_COLORS[p.sport] || '#0092ff';
-          const label = SPORT_LABELS[p.sport] || p.sport?.toUpperCase();
+          const label = SPORT_LABELS[p.sport] || soccerLeague(p.sport)?.short || p.sport?.toUpperCase();
           const nameParts = (p.name || 'Player').split(' ');
           const lastName  = nameParts.slice(-1)[0] || '';
           const firstName = nameParts.slice(0, -1).join(' ') || '';
@@ -122,25 +119,22 @@ export default function PlayersPage() {
     setLoading(true);
     fetch(`${ESPN_SEARCH}?query=${encodeURIComponent(q)}&categories=athletes&limit=20`)
       .then((r) => r.json())
-      .then((data) => {
+      .then(async (data) => {
         const playerResult = (data.results || []).find((r) => r.type === 'player');
         const contents = playerResult?.contents || [];
-        const players = contents
-          .map((p) => {
-            const athleteId = extractAthleteId(p.uid);
-            const slug = p.defaultLeagueSlug || p.sport || '';
-            const sport = SLUG_TO_SPORT[slug.toLowerCase()];
-            if (!athleteId || !sport) return null;
-            return {
-              id: athleteId,
-              sport,
-              name: p.displayName,
-              team: p.subtitle,
-              headshot: p.image?.default || null,
-              position: null,
-            };
-          })
-          .filter(Boolean);
+        const players = (await Promise.all(contents.map(async (p) => {
+          const athleteId = extractAthleteId(p.uid);
+          const sport = await sportForSearchAthlete(p);
+          if (!athleteId || !sport) return null;
+          return {
+            id: athleteId,
+            sport,
+            name: p.displayName,
+            team: p.subtitle,
+            headshot: p.image?.default || null,
+            position: null,
+          };
+        }))).filter(Boolean);
         setResults(players);
       })
       .catch(() => setResults([]))
@@ -175,9 +169,11 @@ export default function PlayersPage() {
 
   const filteredResults = sportFilter === 'all'
     ? results
-    : results.filter((r) => r.sport === sportFilter);
+    : sportFilter === 'soccer'
+      ? results.filter((r) => isSoccer(r.sport))
+      : results.filter((r) => r.sport === sportFilter);
 
-  const sports = ['mlb', 'nba', 'nfl', 'nhl'];
+  const sports = ['mlb', 'nba', 'nfl', 'nhl', 'soccer'];
   const isSearching = query.trim().length > 0;
 
   return (
@@ -185,7 +181,7 @@ export default function PlayersPage() {
       {/* Header */}
       <div className="players-header">
         <div className="players-title">Player Search</div>
-        <div className="players-subtitle">Search any MLB, NBA, NFL or NHL player</div>
+        <div className="players-subtitle">Search MLB, NBA, NFL, NHL, and European soccer players</div>
       </div>
 
       {/* Search bar */}

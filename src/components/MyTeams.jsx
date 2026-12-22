@@ -6,7 +6,12 @@ import useSportsDaySelection from '../hooks/useSportsDay';
 import { formatSportsDateLabel, sportsDayDate, toDateStr, toIsoDate } from '../utils/sportsDay';
 import { keptHideFlags, omittedFavorites } from '../utils/homeTeamBoard';
 
-const SLUG_TO_SPORT = { mlb:'mlb', nba:'nba', nfl:'nfl', nhl:'nhl', baseball:'mlb', basketball:'nba', football:'nfl', hockey:'nhl' };
+const SLUG_TO_SPORT = {
+  mlb:'mlb', nba:'nba', nfl:'nfl', nhl:'nhl',
+  baseball:'mlb', basketball:'nba', football:'nfl', hockey:'nhl',
+  'eng.1':'epl', 'esp.1':'laliga', 'ger.1':'bundesliga', 'ita.1':'seriea', 'fra.1':'ligue1',
+  'uefa.champions':'ucl', 'uefa.europa':'uel', 'uefa.europa.conf':'uecl',
+};
 const SPORT_COLORS  = { mlb:'#e74c3c', nba:'#f39c12', nfl:'#27ae60', nhl:'#3498db' };
 const SPORT_LABEL   = { ...Object.fromEntries(Object.entries(SPORTS).map(([k,v])=>[k,v.label])), milb:'MiLB' };
 
@@ -118,7 +123,8 @@ export default function MyTeams({ editMode = false, setEditMode }) {
   const handleAddTeam = (t) => {
     const sport = t.sport;
     if (!SPORTS[sport]) return;
-    const abbr = String(t.logo || '').match(/\/([a-z0-9]+)\.png/i)?.[1]?.toUpperCase() || '';
+    const file = String(t.logo || '').match(/\/([a-z0-9]+)\.png/i)?.[1] || '';
+    const abbr = /^\d+$/.test(file) ? '' : file.toUpperCase();
     addTeam(sport, {
       id: t.id,
       displayName: t.displayName,
@@ -189,7 +195,7 @@ export default function MyTeams({ editMode = false, setEditMode }) {
           <input
             ref={searchInputRef}
             className="search-input"
-            placeholder="Search any team across MLB, NBA, NFL, NHL…"
+            placeholder="Search any team across MLB, NBA, NFL, NHL, and soccer…"
             value={teamQuery}
             onChange={handleQueryChange}
           />
@@ -275,7 +281,7 @@ export default function MyTeams({ editMode = false, setEditMode }) {
         <div className="onboarding-prompt">
           <div className="onboarding-icon">🏆</div>
           <div className="onboarding-title">Add your favorite teams</div>
-          <div className="onboarding-sub">Pick up to 4 teams across MLB, NBA, NFL, and NHL to follow their scores and standings.</div>
+          <div className="onboarding-sub">Add teams from MLB, NBA, NFL, NHL, and European soccer to follow their scores and standings.</div>
           <button className="btn-primary" onClick={() => setShowPicker(true)}>+ Add Your First Team</button>
         </div>
       )}

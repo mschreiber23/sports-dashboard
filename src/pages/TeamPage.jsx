@@ -20,6 +20,9 @@ import {
 } from '../utils/teamStats';
 import { formatScheduleStack, gameOpponent, selectUpcomingGames } from '../utils/upcomingGames';
 import { recordTeamView } from './TeamsPage';
+import { isSoccer } from '../utils/soccerLeagues';
+import { useFavorites } from '../context/FavoritesContext';
+import { SPORTS } from '../api/espn';
 
 const SECTIONS = [
   { id: 'schedule', label: 'Schedule' },
@@ -281,6 +284,40 @@ function StatsTable({ rows, cols, onPlayerClick }) {
   );
 }
 
+function SoccerRoster({ sport, teamId }) {
+  const [groups, setGroups] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancel = false;
+    setLoading(true);
+    getTeamRoster(sport, teamId)
+      .then((list) => { if (!cancel) setGroups(list); })
+      .catch(() => { if (!cancel) setGroups([]); })
+      .finally(() => { if (!cancel) setLoading(false); });
+    return () => { cancel = true; };
+  }, [sport, teamId]);
+
+  if (loading) return <div className="tp-loading">Loading squad…</div>;
+  if (!groups.length) return <div className="tp-loading">No squad posted.</div>;
+
+  return (
+    <div className="soccer-squad">
+      {groups.map((group) => (
+        <section key={group.position} className="soccer-squad-group">
+          <div className="section-title">{group.position}</div>
+          {(group.items || []).map((player) => (
+            <div key={player.id} className="soccer-lineup-row">
+              <span className="soccer-lineup-num">{player.jersey || ''}</span>
+              <span>{player.displayName || player.fullName}</span>
+            </div>
+          ))}
+        </section>
+      ))}
+    </div>
+  );
+}
+
 function PlayerStats({ sport, teamId }) {
   const navigate = useNavigate();
   const [players, setPlayers] = useState([]);
@@ -395,6 +432,8 @@ function NewsList({ sport, teamId }) {
 
 export default function TeamPage() {
   const { sport, teamId } = useParams();
+  const { favorites, addTeam, removeTeam } = useFavorites();
+  const isFavorite = favorites.teams.some((entry) => entry.sport === sport && String(entry.team.id) === String(teamId));
   const [team, setTeam] = useState(null);
   const [events, setEvents] = useState([]);
   const [scheduleLoaded, setScheduleLoaded] = useState(false);
@@ -452,6 +491,25 @@ export default function TeamPage() {
           <div className="tp-hero-copy">
             <div className="tp-hero-name">{team.displayName || team.name}</div>
             {record && <div className="tp-hero-record">{record}</div>}
+            {SPORTS[sport] && (
+              <button
+                type="button"
+                className="btn-primary btn-sm tp-fav-btn"
+                onClick={() => {
+                  if (isFavorite) removeTeam(teamId, sport);
+                  else addTeam(sport, {
+                    id: teamId,
+                    displayName: team.displayName || team.name,
+                    abbreviation: team.abbreviation || '',
+                    color: team.color || '',
+                    alternateColor: team.alternateColor || '',
+                    logo: team.logos?.[0]?.href || team.logo || '',
+                  });
+                }}
+              >
+                {isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+              </button>
+            )}
           </div>
         </div>
       ) : (
@@ -469,7 +527,7 @@ export default function TeamPage() {
             aria-pressed={section === item.id}
             onClick={() => setSection(item.id)}
           >
-            {item.label}
+            {item.id === 'stats' && isSoccer(sport) ? 'Squad' : item.label}
           </button>
         ))}
       </div>
@@ -478,7 +536,9 @@ export default function TeamPage() {
         {section === 'schedule' && (scheduleLoaded
           ? <MonthSchedule sport={sport} teamId={teamId} events={events} />
           : <div className="tp-loading">Loading schedule…</div>)}
-        {section === 'stats' && <PlayerStats sport={sport} teamId={teamId} />}
+        {section === 'stats' && (isSoccer(sport)
+          ? <SoccerRoster sport={sport} teamId={teamId} />
+          : <PlayerStats sport={sport} teamId={teamId} />)}
         {section === 'news' && <NewsList sport={sport} teamId={teamId} />}
       </div>
     </div>

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useTeamGame from '../hooks/useTeamGame';
 import { getStandings, teamMarkUrls, SPORTS } from '../api/espn';
+import { isSoccer } from '../utils/soccerLeagues';
+import { easternCalendarStr } from '../utils/sportsDay';
 import { formatKickoff, formatScheduleStack, gameOpponent } from '../utils/upcomingGames';
 import {
   buildHomeBoard,
@@ -241,7 +243,7 @@ export default function HomeTeamScores({ teams, dateStr, onHiddenChange, conceal
           key={`${sport}-${team.id}`}
           sport={sport}
           team={team}
-          dateStr={dateStr}
+          dateStr={dateStr || (isSoccer(sport) ? easternCalendarStr() : null)}
           onUpdate={onUpdate}
           onHiddenChange={onHiddenChange}
         />

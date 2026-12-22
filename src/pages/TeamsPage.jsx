@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { searchTeams } from '../api/espn';
 import { readLastSport, rememberSport } from '../utils/lastSport';
+import SportLeagueTabs from '../components/SportLeagueTabs';
+import { isSoccer, soccerLeague } from '../utils/soccerLeagues';
 
 const VIEWED_KEY = 'shribely_viewed_teams';
 const MAX_VIEWED = 16;
@@ -94,7 +96,9 @@ export default function TeamsPage() {
   const [viewed, setViewed]           = useState(loadViewed);
   const inputRef = useRef(null);
 
-  const sp = SPORTS.find((s) => s.key === activeSport);
+  const sp = SPORTS.find((s) => s.key === activeSport) || (isSoccer(activeSport)
+    ? { key: activeSport, label: soccerLeague(activeSport)?.label || 'Soccer' }
+    : null);
 
   // Fetch teams using the CORS-friendly standings-based searchTeams function
   useEffect(() => {
@@ -129,22 +133,13 @@ export default function TeamsPage() {
       {/* Header */}
       <div className="players-header">
         <div className="players-title">Teams</div>
-        <div className="players-subtitle">Browse all MLB · NBA · NFL · NHL teams</div>
+        <div className="players-subtitle">Browse MLB, NBA, NFL, NHL, and European soccer teams</div>
       </div>
 
-      {/* Sport tabs */}
-      <div className="teams-sport-tabs">
-        {SPORTS.map((s) => (
-          <button
-            key={s.key}
-            className={`teams-sport-tab ${activeSport === s.key ? 'teams-sport-tab-active' : ''}`}
-            style={activeSport === s.key ? { borderBottomColor: s.color, color: s.color } : {}}
-            onClick={() => { rememberSport(s.key); setActiveSport(s.key); setQuery(''); }}
-          >
-            {s.label}
-          </button>
-        ))}
-      </div>
+      <SportLeagueTabs
+        activeSport={activeSport}
+        onChange={(sport) => { rememberSport(sport); setActiveSport(sport); setQuery(''); }}
+      />
 
       {/* Search within sport */}
       <div className="teams-search-wrap">

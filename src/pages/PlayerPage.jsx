@@ -6,6 +6,7 @@ import { getPlayerBio, getPlayerSeasonStats, getPlayerGameLog, getPlayerSplits, 
 import { nflBoxLogStats, nflCareerStats, nflLogColumns, nflLogStats, nflPositionGroup } from '../utils/nflCardStats';
 import { omitCareerColumns, parseAthleteCareer } from '../utils/nhlCareer';
 import { adaptColorForDarkBg } from '../utils/colorUtils';
+import { isSoccer } from '../utils/soccerLeagues';
 
 /* Format a stat value:
    - Rate stats (.265, 0.923, 1.023, 48.4%) → keep 3 decimals for baseball rates, 1 decimal for % rates
@@ -351,6 +352,14 @@ const CAREER_COLS = {
     { key: 'L', label: 'L' }, { key: 'GAA', label: 'GAA', hl: true },
     { key: 'SV%', label: 'SV%', hl: true }, { key: 'SO', label: 'SO' },
   ],
+  soccer: [
+    { key: 'APP', label: 'APP' }, { key: 'G', label: 'G', hl: true }, { key: 'A', label: 'A', hl: true },
+    { key: 'SHOT', label: 'SHOT' }, { key: 'SOG', label: 'SOG' }, { key: 'YC', label: 'YC' }, { key: 'RC', label: 'RC' },
+  ],
+  soccer_gk: [
+    { key: 'APP', label: 'APP' }, { key: 'SV', label: 'SV', hl: true }, { key: 'GA', label: 'GA' },
+    { key: 'CS', label: 'CS', hl: true }, { key: 'SV%', label: 'SV%', hl: true },
+  ],
 };
 
 const CAREER_TITLE = {
@@ -371,6 +380,8 @@ const GAMELOG_COLS = {
   nfl_wr:  ['REC','YDS','AVG','TD','TGTS'],
   nhl_skater: ['G','A','PTS','+/-','SOG','TOI'],
   nhl_goalie: ['W','L','GAA','SV%','SO'],
+  soccer: ['G','A','SHOT','SOG','YC','RC'],
+  soccer_gk: ['SV','GA','CS','SV%'],
 };
 
 /* ── Extract stats from core API response ─────────────── */
@@ -417,6 +428,16 @@ function getStats(data, sportKey) {
     // Offensive overrides for accurate skater stats
     const off = cats.find((c) => c.name === 'offensive');
     if (off && sportKey === 'nhl_skater') (off.stats || []).forEach((s) => { result[s.abbreviation] = s.displayValue; });
+    return result;
+  }
+
+  if (sportKey === 'soccer') {
+    const result = {};
+    cats.forEach((cat) => (cat.stats || []).forEach((s) => {
+      if (s.abbreviation && result[s.abbreviation] == null) result[s.abbreviation] = s.displayValue;
+    }));
+    const offensive = cats.find((cat) => cat.name === 'offensive');
+    (offensive?.stats || []).forEach((s) => { if (s.abbreviation) result[s.abbreviation] = s.displayValue; });
     return result;
   }
 
@@ -536,11 +557,15 @@ export default function PlayerPage() {
     if (sport === 'nba') return 'nba';
     if (sport === 'nfl') return getNflKey(position);
     if (sport === 'nhl') return NHL_GOALIE_POS.includes(position) ? 'nhl_goalie' : 'nhl_skater';
+    if (isSoccer(sport)) return 'soccer';
     return sport;
   })();
 
-  const cols        = CAREER_COLS[sportKey] || (sport === 'nfl' ? [] : CAREER_COLS.nba);
-  const glCols      = sport === 'nfl' ? nflLogColumns(position) : (GAMELOG_COLS[sportKey] || GAMELOG_COLS.nba);
+  const soccerGoalie = isSoccer(sport) && (position === 'G' || position === 'GK');
+  const cols        = isSoccer(sport)
+    ? (soccerGoalie ? CAREER_COLS.soccer_gk : CAREER_COLS.soccer)
+    : (CAREER_COLS[sportKey] || (sport === 'nfl' ? [] : CAREER_COLS.nba));
+  const glCols      = sport === 'nfl' ? nflLogColumns(position) : (GAMELOG_COLS[soccerGoalie ? 'soccer_gk' : sportKey] || GAMELOG_COLS.nba);
   const careerTitle = CAREER_TITLE[sportKey] || 'Career Stats';
 
   useEffect(() => {
@@ -682,6 +707,7 @@ export default function PlayerPage() {
             if (sport === 'nba') return 'nba';
             if (sport === 'nfl') return getNflKey(pos);
             if (sport === 'nhl') return NHL_GOALIE_POS.includes(pos) ? 'nhl_goalie' : 'nhl_skater';
+            if (isSoccer(sport)) return 'soccer';
             return sport;
           })();
 
