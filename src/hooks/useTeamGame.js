@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { getScoreboard, getTeamSchedule } from '../api/espn';
 import { getNflWeekGames, getNflWeekInfo } from '../api/nfl';
-import { sportsDayStr } from '../utils/sportsDay';
+import { easternCalendarStr, sportsDayStr } from '../utils/sportsDay';
+import { isSoccer } from '../utils/soccerLeagues';
 import { rememberLocal } from '../utils/localStore';
 import { gameOnDay, selectUpcomingGames } from '../utils/upcomingGames';
 
@@ -34,7 +35,7 @@ function ymdToLocalDate(ymd) {
 
 export default function useTeamGame(sport, teamId, refreshInterval = 30000, dateStr = null) {
   // Null date means the today view: previous slate until noon Eastern.
-  const todayStr = sportsDayStr();
+  const todayStr = isSoccer(sport) ? easternCalendarStr() : sportsDayStr();
   const effectiveDateStr = dateStr || todayStr;
 
   // For NFL the week slate is fetched, then narrowed to the selected day.

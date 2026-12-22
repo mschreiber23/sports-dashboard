@@ -61,7 +61,9 @@ export function matchupSides(game) {
 }
 
 export function finalStatusText(status) {
-  const detail = `${status?.type?.shortDetail || ''} ${status?.type?.detail || ''}`;
+  const short = String(status?.type?.shortDetail || '');
+  if (/^(FT|AET|FT-Pens|Pens)\b/i.test(short)) return short;
+  const detail = `${short} ${status?.type?.detail || ''}`;
   const mark = detail.match(/Final\/([A-Za-z0-9]+)/i)?.[1]?.toUpperCase() || '';
   return mark ? `Final ${mark}` : 'Final';
 }

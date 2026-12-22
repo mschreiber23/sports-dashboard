@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { getStandings, SPORTS, getTeamLogo, getTeamLogoFallback } from '../api/espn';
+import { getStandings, getTeamLogo, getTeamLogoFallback } from '../api/espn';
 import { readLastSport, rememberSport } from '../utils/lastSport';
+import SportLeagueTabs from '../components/SportLeagueTabs';
+import { isSoccer, SOCCER_KEYS } from '../utils/soccerLeagues';
 
 /* ── View configs ──────────────────────────────────── */
 const VIEWS = {
@@ -28,6 +30,9 @@ const VIEWS = {
     { label: 'Wild Card',  level: 2, defaultSort: 'PTS', defaultDir: 'desc', wc: true },
   ],
 };
+
+const SOCCER_VIEW = [{ label: 'Table', level: 3, defaultSort: 'P', defaultDir: 'desc' }];
+for (const key of SOCCER_KEYS) VIEWS[key] = SOCCER_VIEW;
 
 /* ── Column configs ─────────────────────────────────── */
 const COLS = {
@@ -62,6 +67,10 @@ const COLS = {
     { k:'HOME', label:'HOME' }, { k:'AWAY', label:'AWAY' },
     { k:'GF', label:'GF' }, { k:'GA', label:'GA', rev:true }, { k:'DIFF', label:'DIFF' },
     { k:'L10', label:'L10' }, { k:'STRK', label:'STRK' },
+  ],
+  soccer: [
+    { k:'GP', label:'GP' }, { k:'W', label:'W', hl:true }, { k:'D', label:'D' }, { k:'L', label:'L', rev:true },
+    { k:'F', label:'GF' }, { k:'A', label:'GA', rev:true }, { k:'GD', label:'GD', hl:true }, { k:'P', label:'PTS', hl:true },
   ],
 };
 
@@ -461,7 +470,7 @@ function SportStandings({ sport, view }) {
   const [sortKey, setSortKey] = useState(view.defaultSort);
   const [sortDir, setSortDir] = useState(view.defaultDir || 'desc');
 
-  const cols = view.wc ? (COLS[`${sport}_wc`] || COLS[sport]) : (COLS[sport] || COLS.mlb);
+  const cols = view.wc ? (COLS[`${sport}_wc`] || COLS[sport]) : (COLS[sport] || (isSoccer(sport) ? COLS.soccer : COLS.mlb));
 
   useEffect(() => {
     setLoading(true);
@@ -526,7 +535,7 @@ export default function StandingsPage() {
 
   useEffect(() => {
     const onSport = (event) => {
-      if (event.detail && VIEWS[event.detail] && event.detail !== activeSport) {
+      if (event.detail && (VIEWS[event.detail] || isSoccer(event.detail)) && event.detail !== activeSport) {
         setActiveSport(event.detail);
         setActiveViewIdx(0);
       }
@@ -538,13 +547,7 @@ export default function StandingsPage() {
   return (
     <div className="page-content">
       <h1 className="page-title">Standings</h1>
-      <div className="scores-sport-tabs">
-        {Object.entries(SPORTS).map(([key, { label }]) => (
-          <button key={key} className={`ts-tab ${activeSport === key ? 'ts-tab-active' : ''}`} onClick={() => handleSportChange(key)}>
-            {label}
-          </button>
-        ))}
-      </div>
+      <SportLeagueTabs activeSport={activeSport} onChange={handleSportChange} />
       <div className="standings-view-tabs">
         {views.map((v, i) => (
           <button key={v.label} className={`standings-view-tab ${activeViewIdx === i ? 'standings-view-tab-active' : ''}`} onClick={() => setActiveViewIdx(i)}>

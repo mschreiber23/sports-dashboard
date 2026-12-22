@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { soccerSports } from '../utils/soccerLeagues';
 
 const BASE = 'https://site.api.espn.com/apis/site/v2/sports';
 // Team routes on site.api.espn.com omit Access-Control-Allow-Origin, so the
@@ -66,13 +67,26 @@ export const SPORTS = {
   nfl: { league: 'football/nfl', label: 'NFL' },
   mlb: { league: 'baseball/mlb', label: 'MLB' },
   nhl: { league: 'hockey/nhl', label: 'NHL' },
+  ...soccerSports(),
 };
+
+const CORE_LEAGUE = {
+  nba: 'basketball/leagues/nba',
+  nfl: 'football/leagues/nfl',
+  mlb: 'baseball/leagues/mlb',
+  nhl: 'hockey/leagues/nhl',
+};
+
+function coreLeaguePath(sport) {
+  return SPORTS[sport]?.core || CORE_LEAGUE[sport];
+}
 
 export async function getScoreboard(sport, dateStr) {
   const { league } = SPORTS[sport];
+  const limit = SPORTS[sport]?.soccer ? '&limit=200' : '';
   const url = dateStr
-    ? `${BASE}/${league}/scoreboard?dates=${dateStr}`
-    : `${BASE}/${league}/scoreboard`;
+    ? `${BASE}/${league}/scoreboard?dates=${dateStr}${limit}`
+    : `${BASE}/${league}/scoreboard${limit ? `?limit=200` : ''}`;
   const { data } = await axios.get(url);
   return data.events || [];
 }
@@ -114,7 +128,7 @@ export function leadersSeasonYear(sport, now = new Date()) {
 }
 
 export async function getStatLeaders(sport) {
-  const coreLeague = { nba: 'basketball/leagues/nba', nfl: 'football/leagues/nfl', mlb: 'baseball/leagues/mlb', nhl: 'hockey/leagues/nhl' }[sport];
+  const coreLeague = coreLeaguePath(sport);
   const year = leadersSeasonYear(sport);
   // Try the current season, then the one before it when that slate is empty.
   const tryYear = async (y) => {
@@ -226,7 +240,7 @@ export async function getAthleteStats(sport, playerId) {
 }
 
 export async function getPlayerSeasonStats(sport, playerId, year) {
-  const coreLeague = { nba: 'basketball/leagues/nba', nfl: 'football/leagues/nfl', mlb: 'baseball/leagues/mlb', nhl: 'hockey/leagues/nhl' }[sport];
+  const coreLeague = coreLeaguePath(sport);
   const { data } = await axios.get(
     `https://sports.core.api.espn.com/v2/sports/${coreLeague}/seasons/${year}/types/2/athletes/${playerId}/statistics/0`
   );
@@ -234,12 +248,7 @@ export async function getPlayerSeasonStats(sport, playerId, year) {
 }
 
 export async function getPlayerStats(sport, playerId) {
-  const coreLeague = {
-    nba: 'basketball/leagues/nba',
-    nfl: 'football/leagues/nfl',
-    mlb: 'baseball/leagues/mlb',
-    nhl: 'hockey/leagues/nhl',
-  }[sport];
+  const coreLeague = coreLeaguePath(sport);
   const year = activeSeasonYear(sport);
 
   const tryYear = async (y) => {
@@ -303,7 +312,7 @@ export async function getGameBoxscore(sport, gameId) {
 }
 
 export async function getTeamInfo(sport, teamId) {
-  const coreLeague = { nba: 'basketball/leagues/nba', nfl: 'football/leagues/nfl', mlb: 'baseball/leagues/mlb', nhl: 'hockey/leagues/nhl' }[sport];
+  const coreLeague = coreLeaguePath(sport);
   const { league } = SPORTS[sport];
   const year = activeSeasonYear(sport);
   const [coreRes, scheduleRes, recordRes] = await Promise.allSettled([

@@ -6,7 +6,12 @@ import useSportsDaySelection from '../hooks/useSportsDay';
 import { formatSportsDateLabel, sportsDayDate, toDateStr, toIsoDate } from '../utils/sportsDay';
 import { keptHideFlags, omittedFavorites } from '../utils/homeTeamBoard';
 
-const SLUG_TO_SPORT = { mlb:'mlb', nba:'nba', nfl:'nfl', nhl:'nhl', baseball:'mlb', basketball:'nba', football:'nfl', hockey:'nhl' };
+const SLUG_TO_SPORT = {
+  mlb:'mlb', nba:'nba', nfl:'nfl', nhl:'nhl',
+  baseball:'mlb', basketball:'nba', football:'nfl', hockey:'nhl',
+  'eng.1':'epl', 'esp.1':'laliga', 'ger.1':'bundesliga', 'ita.1':'seriea', 'fra.1':'ligue1',
+  'uefa.champions':'ucl', 'uefa.europa':'uel', 'uefa.europa.conf':'uecl',
+};
 const SPORT_COLORS  = { mlb:'#e74c3c', nba:'#f39c12', nfl:'#27ae60', nhl:'#3498db' };
 const SPORT_LABEL   = { ...Object.fromEntries(Object.entries(SPORTS).map(([k,v])=>[k,v.label])), milb:'MiLB' };
 

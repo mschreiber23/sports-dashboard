@@ -30,6 +30,16 @@ export function easternParts(date = new Date()) {
   };
 }
 
+/** Eastern calendar day at local noon. Soccer matches often kick off before noon Eastern. */
+export function easternCalendarDate(now = new Date()) {
+  const { year, month, day } = easternParts(now);
+  return new Date(year, month - 1, day, 12, 0, 0, 0);
+}
+
+export function easternCalendarStr(now = new Date()) {
+  return toDateStr(easternCalendarDate(now));
+}
+
 /** Local-noon Date for the slate that should be labeled Today. */
 export function sportsDayDate(now = new Date()) {
   const { year, month, day, hour } = easternParts(now);
