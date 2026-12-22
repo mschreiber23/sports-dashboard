@@ -123,7 +123,8 @@ export default function MyTeams({ editMode = false, setEditMode }) {
   const handleAddTeam = (t) => {
     const sport = t.sport;
     if (!SPORTS[sport]) return;
-    const abbr = String(t.logo || '').match(/\/([a-z0-9]+)\.png/i)?.[1]?.toUpperCase() || '';
+    const file = String(t.logo || '').match(/\/([a-z0-9]+)\.png/i)?.[1] || '';
+    const abbr = /^\d+$/.test(file) ? '' : file.toUpperCase();
     addTeam(sport, {
       id: t.id,
       displayName: t.displayName,
@@ -194,7 +195,7 @@ export default function MyTeams({ editMode = false, setEditMode }) {
           <input
             ref={searchInputRef}
             className="search-input"
-            placeholder="Search any team across MLB, NBA, NFL, NHL…"
+            placeholder="Search any team across MLB, NBA, NFL, NHL, and soccer…"
             value={teamQuery}
             onChange={handleQueryChange}
           />
@@ -280,7 +281,7 @@ export default function MyTeams({ editMode = false, setEditMode }) {
         <div className="onboarding-prompt">
           <div className="onboarding-icon">🏆</div>
           <div className="onboarding-title">Add your favorite teams</div>
-          <div className="onboarding-sub">Pick up to 4 teams across MLB, NBA, NFL, and NHL to follow their scores and standings.</div>
+          <div className="onboarding-sub">Add teams from MLB, NBA, NFL, NHL, and European soccer to follow their scores and standings.</div>
           <button className="btn-primary" onClick={() => setShowPicker(true)}>+ Add Your First Team</button>
         </div>
       )}

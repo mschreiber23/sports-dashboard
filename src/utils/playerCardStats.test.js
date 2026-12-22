@@ -2,6 +2,27 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { extractSeasonStats, gamesPlayedLine, gamesPlayedValue } from './playerCardStats.js';
 
+test('a soccer card shows goals, assists, and shots', () => {
+  const stats = {
+    _position: 'F',
+    splits: {
+      categories: [
+        { name: 'general', stats: [{ name: 'appearances', abbreviation: 'APP', displayValue: '7' }] },
+        { name: 'offensive', stats: [
+          { name: 'totalGoals', abbreviation: 'G', displayValue: '3' },
+          { name: 'goalAssists', abbreviation: 'A', displayValue: '2' },
+          { name: 'totalShots', abbreviation: 'SHOT', displayValue: '17' },
+          { name: 'shotsOnTarget', abbreviation: 'SOG', displayValue: '10' },
+        ] },
+      ],
+    },
+  };
+  const lines = extractSeasonStats(stats, 'epl');
+  assert.deepEqual(lines.map((line) => line.label), ['G', 'A', 'SHOT', 'SOG']);
+  assert.equal(lines[0].value, '3');
+  assert.equal(gamesPlayedValue(stats, 'epl'), '7');
+});
+
 test('NBA cards keep the four averages and read games played beside them', () => {
   const stats = {
     _merged: { PTS: '21.5', REB: '10.5', AST: '2.0', STL: '1.0', BLK: '2.0', GP: '2' },

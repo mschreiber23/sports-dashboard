@@ -299,8 +299,25 @@ export async function searchTeams(sport, query) {
 
 export async function getTeamSchedule(sport, teamId) {
   const { league } = SPORTS[sport];
-  const { data } = await axios.get(`${WEB}/${league}/teams/${teamId}/schedule`);
-  return data.events || [];
+  const url = `${WEB}/${league}/teams/${teamId}/schedule`;
+  if (!SPORTS[sport]?.soccer) {
+    const { data } = await axios.get(url);
+    return data.events || [];
+  }
+  // Soccer's default schedule is completed results. Upcoming fixtures are a separate list.
+  const [results, fixtures] = await Promise.all([
+    axios.get(url),
+    axios.get(`${url}?fixture=true`),
+  ]);
+  const seen = new Set();
+  const events = [];
+  for (const event of [...(results.data?.events || []), ...(fixtures.data?.events || [])]) {
+    const id = event?.id;
+    if (id && seen.has(String(id))) continue;
+    if (id) seen.add(String(id));
+    events.push(event);
+  }
+  return events;
 }
 
 export async function getGameBoxscore(sport, gameId) {

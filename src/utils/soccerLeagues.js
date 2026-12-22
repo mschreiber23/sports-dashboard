@@ -26,6 +26,40 @@ export function soccerSportFromSlug(slug) {
   return BY_SLUG.get(String(slug || '').toLowerCase())?.key || null;
 }
 
+const BASE_SLUGS = {
+  mlb: 'mlb', nba: 'nba', nfl: 'nfl', nhl: 'nhl',
+  baseball: 'mlb', basketball: 'nba', football: 'nfl', hockey: 'nhl',
+};
+
+export function sportFromLeagueSlug(slug) {
+  const key = String(slug || '').toLowerCase();
+  return BASE_SLUGS[key] || soccerSportFromSlug(key);
+}
+
+export function leagueSlugFromCoreRef(ref) {
+  const match = String(ref || '').match(/\/leagues\/([^/?#]+)/);
+  return match ? match[1] : '';
+}
+
+// Search often tags a club player with a cup or national-team competition.
+// The core athlete record points at the club league, which is the page we can open.
+export async function sportForSearchAthlete(item) {
+  const slug = item?.defaultLeagueSlug || item?.sport || '';
+  const mapped = sportFromLeagueSlug(slug);
+  if (mapped) return mapped;
+  if (String(item?.sport || '').toLowerCase() !== 'soccer') return null;
+  const athleteId = String(item?.uid || '').match(/a:(\d+)/)?.[1];
+  if (!athleteId) return null;
+  try {
+    const res = await fetch(`https://sports.core.api.espn.com/v2/sports/soccer/athletes/${athleteId}`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    return soccerSportFromSlug(leagueSlugFromCoreRef(data?.defaultLeague?.$ref));
+  } catch {
+    return null;
+  }
+}
+
 export function soccerSports() {
   return Object.fromEntries(SOCCER_LEAGUES.map((league) => [league.key, {
     league: `soccer/${league.slug}`,

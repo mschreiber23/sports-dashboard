@@ -2,13 +2,9 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { useFavorites } from '../context/FavoritesContext';
 import PlayerCard from './PlayerCard';
 import { SPORTS } from '../api/espn';
+import { sportForSearchAthlete } from '../utils/soccerLeagues';
 
 const ESPN_SEARCH = 'https://site.api.espn.com/apis/search/v2';
-
-const SLUG_TO_SPORT = {
-  mlb: 'mlb', nba: 'nba', nfl: 'nfl', nhl: 'nhl',
-  baseball: 'mlb', basketball: 'nba', football: 'nfl', hockey: 'nhl',
-};
 const SPORT_COLORS = { mlb: '#e74c3c', nba: '#f39c12', nfl: '#27ae60', nhl: '#3498db' };
 
 function extractAthleteId(uid = '') {
@@ -36,13 +32,12 @@ export default function PlayerRoster({ editMode = false, setEditMode }) {
     setLoading(true);
     fetch(`${ESPN_SEARCH}?query=${encodeURIComponent(q)}&categories=athletes&limit=20`)
       .then((r) => r.json())
-      .then((data) => {
+      .then(async (data) => {
         const playerResult = (data.results || []).find((r) => r.type === 'player');
         const contents = playerResult?.contents || [];
-        const players = contents.map((p) => {
+        const players = (await Promise.all(contents.map(async (p) => {
           const athleteId = extractAthleteId(p.uid);
-          const slug  = p.defaultLeagueSlug || p.sport || '';
-          const sport = SLUG_TO_SPORT[slug.toLowerCase()];
+          const sport = await sportForSearchAthlete(p);
           if (!athleteId || !sport) return null;
           return {
             id:          athleteId,
@@ -52,7 +47,7 @@ export default function PlayerRoster({ editMode = false, setEditMode }) {
             headshot:    p.image?.default || null,
             _position:   '',
           };
-        }).filter(Boolean);
+        }))).filter(Boolean);
         setResults(players);
       })
       .catch(() => setResults([]))
@@ -93,7 +88,7 @@ export default function PlayerRoster({ editMode = false, setEditMode }) {
             <input
               ref={inputRef}
               className="pr-search-input"
-              placeholder="Search any MLB, NBA, NFL or NHL player…"
+              placeholder="Search any MLB, NBA, NFL, NHL, or soccer player…"
               value={query}
               onChange={handleQueryChange}
             />
@@ -110,7 +105,7 @@ export default function PlayerRoster({ editMode = false, setEditMode }) {
 
           {!loading && !query && (
             <div className="loading-text" style={{ color: 'var(--text2)', fontSize: 13 }}>
-              Start typing to search across all four sports
+              Start typing to search players
             </div>
           )}
 
@@ -194,7 +189,7 @@ export default function PlayerRoster({ editMode = false, setEditMode }) {
         <div className="onboarding-prompt">
           <div className="onboarding-icon">⭐</div>
           <div className="onboarding-title">Add a favorite player</div>
-          <div className="onboarding-sub">Track season stats and game logs for any player across all four major leagues.</div>
+          <div className="onboarding-sub">Track season stats and game logs for players in MLB, NBA, NFL, NHL, and European soccer.</div>
           <button className="btn-primary" onClick={() => { setEditMode?.(true); setShowPicker(true); }}>+ Add Your First Player</button>
         </div>
       )}

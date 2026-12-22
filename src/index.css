@@ -10453,4 +10453,5 @@ a.nfl-last5-abbr { color: var(--text); }
 .soccer-squad .soccer-lineup-row { grid-template-columns: 28px 1fr; }
 .soccer-lineup-num, .soccer-lineup-pos { color: var(--text2); font-weight: 700; }
 .soccer-lineup-bench { color: var(--text2); }
+.tp-fav-btn { margin-top: 8px; }
 

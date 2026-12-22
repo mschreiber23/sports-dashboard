@@ -2,6 +2,7 @@
    Games played is separate so the grid does not grow. */
 
 import { nflHomeLines } from './nflCardStats.js';
+import { isSoccer } from './soccerLeagues.js';
 
 function categoryStats(cat) {
   const result = {};
@@ -30,6 +31,7 @@ export function gamesPlayedValue(statsData, sport) {
     return namedStat(categories.find((cat) => cat.name === 'batting'), ['gamesPlayed']);
   }
   const general = categories.find((cat) => cat.name === 'general');
+  if (isSoccer(sport)) return namedStat(general, ['appearances', 'gamesPlayed']);
   return namedStat(general, ['gamesPlayed', 'games']);
 }
 
@@ -88,6 +90,25 @@ export function extractSeasonStats(statsData, sport) {
   }
 
   if (sport === 'nfl') return nflHomeLines(statsData);
+
+  if (isSoccer(sport)) {
+    const offensive = categoryStats(categories.find((cat) => cat.name === 'offensive'));
+    const keeping = categoryStats(categories.find((cat) => cat.name === 'goalKeeping'));
+    if (position === 'G' || position === 'GK') {
+      return [
+        { label: 'SV', value: keeping.SV },
+        { label: 'GA', value: keeping.GA },
+        { label: 'CS', value: keeping.CS },
+        { label: 'SV%', value: keeping['SV%'] },
+      ];
+    }
+    return [
+      { label: 'G', value: offensive.G },
+      { label: 'A', value: offensive.A },
+      { label: 'SHOT', value: offensive.SHOT },
+      { label: 'SOG', value: offensive.SOG },
+    ];
+  }
 
   if (sport === 'nhl') {
     const merged = mergeAll();

@@ -7,6 +7,8 @@ import {
   soccerMatchEvents,
   soccerSportFromSlug,
   soccerTeamStats,
+  sportFromLeagueSlug,
+  leagueSlugFromCoreRef,
 } from './soccerLeagues.js';
 
 test('the European leagues map to ESPN slugs', () => {
@@ -15,6 +17,11 @@ test('the European leagues map to ESPN slugs', () => {
   assert.equal(soccerLeague('ucl').slug, 'uefa.champions');
   assert.equal(soccerSportFromSlug('eng.1'), 'epl');
   assert.equal(soccerSportFromSlug('eng.w.1'), null);
+  assert.equal(sportFromLeagueSlug('eng.1'), 'epl');
+  assert.equal(sportFromLeagueSlug('nba'), 'nba');
+  assert.equal(sportFromLeagueSlug('jpn.1'), null);
+  assert.equal(leagueSlugFromCoreRef('http://sports.core.api.espn.com/v2/sports/soccer/leagues/esp.1?lang=en'), 'esp.1');
+  assert.equal(sportFromLeagueSlug(leagueSlugFromCoreRef('https://sports.core.api.espn.com/v2/sports/soccer/leagues/ger.1')), 'bundesliga');
 });
 
 test('a match page keeps goals, cards, and substitutions', () => {
