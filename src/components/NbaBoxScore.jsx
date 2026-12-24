@@ -3,9 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { NBA_BOX_COLUMNS } from '../utils/nbaGamecast';
 
 /* Basketball box score. Headers stay in this order.
-   FT is free throws made-attempted (4-5). TO is turnovers. */
-const COLS = NBA_BOX_COLUMNS;
+   FT is free throws made-attempted (4-5). TO is turnovers.
+   Shooting sits right after the main counting stats so a phone
+   can show the line without a long sideways scroll. */
+const COLS = ['MIN', 'PTS', 'REB', 'AST', 'FG', '3PT', 'FT', 'STL', 'BLK', 'TO', 'OREB', 'DREB', 'PF', '+/-']
+  .map((key) => NBA_BOX_COLUMNS.find((col) => col.key === key))
+  .filter(Boolean);
 const HIGHLIGHT = new Set(['PTS', 'REB', 'AST']);
+const SHOT = new Set(['FG', '3PT', 'FT']);
 
 function reasonLabel(reason) {
   if (!reason) return '';
@@ -49,7 +54,7 @@ function PlayerCells({ athlete, cols }) {
         const val = stats[col.index] ?? '—';
         const isZero = val === '0' || val === '0-0';
         return (
-          <td key={col.key} className={`bsp-td${HIGHLIGHT.has(col.key) ? ' bsp-hl' : ''}${isZero ? ' bsp-zero' : ''}`}>
+          <td key={col.key} className={`bsp-td${HIGHLIGHT.has(col.key) ? ' bsp-hl' : ''}${isZero ? ' bsp-zero' : ''}${SHOT.has(col.key) ? ' bsp-shot' : ''}`}>
             {val}
           </td>
         );
@@ -91,7 +96,7 @@ export default function NbaBoxScore({ statGroup }) {
             <thead>
               <tr>
                 <th className="bsp-th bsp-th-player">{sections[0][0]}</th>
-                {cols.map((col) => <th key={col.key} className="bsp-th">{col.label}</th>)}
+                {cols.map((col) => <th key={col.key} className={`bsp-th${SHOT.has(col.key) ? ' bsp-shot' : ''}`}>{col.label}</th>)}
               </tr>
             </thead>
             <tbody>

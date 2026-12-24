@@ -7084,6 +7084,55 @@ a.nfl-last5-abbr { color: var(--text); }
 .bsp-nba-dnp-name { font-size: 13px; font-weight: 600; color: var(--text); }
 .bsp-nba-dnp-reason { font-size: 13px; color: var(--text2); }
 
+/* Phone box score: keep the name readable and fit the main stat line on screen. */
+@media (max-width: 640px) {
+  .bs-clean-wrap:has(.bsp-nba) {
+    margin-left: -14px;
+    margin-right: -14px;
+    width: calc(100% + 28px);
+    max-width: none;
+  }
+  .bs-clean-wrap:has(.bsp-nba) .bs-team-seg {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .bs-clean-wrap .bsp-nba .bsp-th-player,
+  .bs-clean-wrap .bsp-nba .bsp-td-player {
+    min-width: 146px;
+    width: 146px;
+    max-width: 146px;
+    padding-left: 8px;
+    padding-right: 4px;
+  }
+  .bs-clean-wrap .bsp-nba .bsp-player-headshot {
+    width: 22px;
+    height: 22px;
+  }
+  .bs-clean-wrap .bsp-nba .bsp-player-name,
+  .bs-clean-wrap .bsp-nba .bsp-th-player,
+  .bs-clean-wrap .bsp-nba .bsp-td {
+    font-size: 12px;
+  }
+  .bs-clean-wrap .bsp-nba-pos,
+  .bs-clean-wrap .bsp-nba-num {
+    display: none;
+  }
+  .bs-clean-wrap .bsp-nba .bsp-th,
+  .bs-clean-wrap .bsp-nba .bsp-td {
+    padding: 8px 2px;
+  }
+  .bs-clean-wrap .bsp-nba .bsp-th {
+    font-size: 11px;
+  }
+  .bs-clean-wrap .bsp-nba .bsp-shot {
+    min-width: 34px;
+  }
+  .bs-clean-wrap .bsp-nba-dnp {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+
 /* Live NBA gamecast. Names, stats, play text, and labels are 13px. */
 .nba-gc { display: flex; flex-direction: column; gap: 14px; padding: 4px 0 12px; min-width: 0; max-width: 100%; }
 .nba-gc-feed { display: flex; flex-direction: column; }
