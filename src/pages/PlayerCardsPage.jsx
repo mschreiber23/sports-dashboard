@@ -5,6 +5,9 @@ import { fetchMiLBSeasonStats, extractMiLBStats, searchMiLBPlayerByName, fetchMi
 import { idbStorage } from '../lib/idbStorage';
 import { nhlCardSeasonLabel, nhlCardSeasonYear, nhlGameStatMap, nhlSeasonStatMap } from '../utils/nhlCardStats';
 import { nflGameStatMap, nflPositionGroup, nflSeasonStatMap } from '../utils/nflCardStats';
+import { nbaCardSeasonMap } from '../utils/nbaCardStats';
+import { activeSeasonYear } from '../api/espn';
+import { sportsDayDate, sportsDayStr } from '../utils/sportsDay';
 
 const STORAGE_KEY = 'playerCards_v1';
 
@@ -13,16 +16,15 @@ function toDateStr(d) {
     + String(d.getMonth()+1).padStart(2,'0')
     + String(d.getDate()).padStart(2,'0');
 }
-function formatDateLabel(date) {
-  const today = new Date(); today.setHours(0,0,0,0);
+function formatDateLabel(date, anchor = sportsDayDate()) {
+  const start = new Date(anchor); start.setHours(0,0,0,0);
   const d = new Date(date); d.setHours(0,0,0,0);
-  const diff = Math.round((d - today) / 86400000);
+  const diff = Math.round((d - start) / 86400000);
   if (diff === 0) return 'Today';
   if (diff === -1) return 'Yesterday';
   if (diff === 1) return 'Tomorrow';
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
-const todayMidnight = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
 const ESPN_SEARCH = 'https://site.api.espn.com/apis/search/v2';
 const SPORT_COLORS = { mlb:'#e74c3c', nba:'#f39c12', nfl:'#27ae60', nhl:'#3498db' };
 const SLUG_TO_SPORT = {
@@ -158,7 +160,7 @@ async function fetchGameSummary(sport, gameId) {
 
 async function fetchSeasonStats(sport, athleteId, posAbb) {
   try {
-    const year = sport === 'nhl' ? nhlCardSeasonYear() : new Date().getFullYear();
+    const year = sport === 'nhl' ? nhlCardSeasonYear() : activeSeasonYear(sport);
     const { sport: s, league: l } = SPORT_CFG[sport] || {};
     const r = await fetch(`https://sports.core.api.espn.com/v2/sports/${s}/leagues/${l}/seasons/${year}/types/2/athletes/${athleteId}/statistics/0?lang=en&region=us`);
     const d = await r.json();
@@ -176,6 +178,8 @@ async function fetchSeasonStats(sport, athleteId, posAbb) {
       Object.assign(sm, nflSeasonStatMap(cats, posAbb));
     } else if (sport === 'nhl') {
       Object.assign(sm, nhlSeasonStatMap(cats, isNhlGoalie(posAbb)));
+    } else if (sport === 'nba') {
+      Object.assign(sm, nbaCardSeasonMap(cats));
     } else {
       for (const cat of cats) {
         for (const stat of cat.stats || []) sm[stat.abbreviation] = stat.displayValue;
@@ -187,7 +191,11 @@ async function fetchSeasonStats(sport, athleteId, posAbb) {
 
 function seasonTitle(sport) {
   if (sport === 'nhl') return `${nhlCardSeasonLabel()} Season`;
-  return `${new Date().getFullYear()} Season Stats`;
+  if (sport === 'nba') {
+    const end = activeSeasonYear('nba');
+    return `${end - 1}-${String(end).slice(-2)} Season Stats`;
+  }
+  return `${activeSeasonYear(sport)} Season Stats`;
 }
 
 function extractPlayerStats(summary, athleteId, sport, posAbb) {
@@ -205,7 +213,7 @@ function extractPlayerStats(summary, athleteId, sport, posAbb) {
   for (const team of summary.boxscore?.players || []) {
     for (const grp of team.statistics || []) {
       const labels = grp.labels || [];
-      const athlete = grp.athletes?.find(a => a.athlete?.id === String(athleteId));
+      const athlete = grp.athletes?.find(a => String(a.athlete?.id) === String(athleteId));
       if (!athlete) continue;
 
       const stats = athlete.stats || [];
@@ -333,9 +341,12 @@ export function PlayerGameCard({ player, onRemove, dateStr, onUpdatePlayer, edit
     setGameData(null);
     setLoading(true);
     load();
-    const iv = setInterval(load, 30000);
-    return () => clearInterval(iv);
   }, [load, dateStr]);
+
+  useEffect(() => {
+    const iv = setInterval(load, gameData?.state === 'in' ? 10000 : 30000);
+    return () => clearInterval(iv);
+  }, [load, gameData?.state]);
 
   const comp = gameData?.game?.competitions?.[0];
   const state = comp?.status?.type?.state;
@@ -443,7 +454,7 @@ export function PlayerGameCard({ player, onRemove, dateStr, onUpdatePlayer, edit
                 if (val === null) return null;
               } else {
                 val = gameData.seasonStats[s];
-                if (val === undefined) return null;
+                if (val === undefined || val === null) val = '—';
               }
               return (
                 <div key={s} className={`pc-stat-cell${dkfp ? ' pc-stat-cell-dk' : ''}`}>
@@ -493,7 +504,7 @@ export function PlayerGameCard({ player, onRemove, dateStr, onUpdatePlayer, edit
                     if (val === null) return null;
                   } else {
                     val = gameData.seasonStats[s];
-                    if (val === undefined) return null;
+                    if (val === undefined || val === null) val = '—';
                   }
                   return (
                     <div key={s} className={`pc-stat-cell${dkfp ? ' pc-stat-cell-dk' : ''}`}>
@@ -509,34 +520,29 @@ export function PlayerGameCard({ player, onRemove, dateStr, onUpdatePlayer, edit
       )}
 
       {/* Live / final: game stats */}
-      {(state === 'in' || state === 'post') && gameData?.statMap && statCfg.length > 0 && (
+      {(state === 'in' || state === 'post') && statCfg.length > 0 && (
         <div className="pc-stats-grid">
           {statCfg.map((cfg) => {
             const { s, l, combo, dkfp } = cfg;
+            const statMap = gameData?.statMap || {};
             let val;
             if (combo) {
-              const h  = gameData.statMap[combo.h];
-              const ab = gameData.statMap[combo.ab];
-              if (h === undefined && ab === undefined) return null;
-              val = `${h ?? '0'}-${ab ?? '0'}`;
+              const h  = statMap[combo.h];
+              const ab = statMap[combo.ab];
+              val = (h === undefined && ab === undefined) ? '—' : `${h ?? '0'}-${ab ?? '0'}`;
             } else if (dkfp) {
-              val = calcDKFP(gameData.statMap, dkfp);
-              if (val === null) return null;
+              val = calcDKFP(statMap, dkfp) ?? '—';
             } else {
-              val = gameData.statMap[s];
-              if (val === undefined) return null;
+              val = statMap[s] ?? '—';
             }
             return (
               <div key={s} className={`pc-stat-cell${dkfp ? ' pc-stat-cell-dk' : ''}`}>
-                <div className="pc-stat-val">{val ?? '—'}</div>
+                <div className="pc-stat-val">{val}</div>
                 <div className="pc-stat-lbl">{l}</div>
               </div>
             );
           })}
         </div>
-      )}
-      {(state === 'in' || state === 'post') && !gameData?.statMap && (
-        <div className="pc-no-stats">Stats not available</div>
       )}
     </div>
   );
@@ -620,8 +626,8 @@ export default function PlayerCardsPage() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cards)); } catch {}
   }, [cards, storageReady]);
 
-  const [selectedDate, setSelectedDate] = useState(todayMidnight);
-  const isToday = toDateStr(selectedDate) === toDateStr(todayMidnight());
+  const [selectedDate, setSelectedDate] = useState(() => sportsDayDate());
+  const isToday = toDateStr(selectedDate) === sportsDayStr();
   const shiftDate = (n) => setSelectedDate(d => { const nd = new Date(d); nd.setDate(nd.getDate() + n); return nd; });
   const dateStr = toDateStr(selectedDate);
 
@@ -830,7 +836,7 @@ export default function PlayerCardsPage() {
           <div className="sp-date-nav">
             <button className="sp-date-btn" onClick={() => shiftDate(-1)}>‹</button>
             <label className="sp-date-label">
-              {formatDateLabel(selectedDate)}
+              {formatDateLabel(selectedDate, sportsDayDate())}
               <input
                 type="date"
                 className="sp-date-input"
@@ -840,7 +846,7 @@ export default function PlayerCardsPage() {
             </label>
             <button className="sp-date-btn" onClick={() => shiftDate(1)}>›</button>
             {!isToday && (
-              <button className="sp-date-today" onClick={() => setSelectedDate(todayMidnight())}>↩</button>
+              <button className="sp-date-today" onClick={() => setSelectedDate(sportsDayDate())}>↩</button>
             )}
           </div>
           <button className="mt-customize-btn" onClick={() => { setEditMode(v => !v); setShowSearch(false); }}>
