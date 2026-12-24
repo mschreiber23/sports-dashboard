@@ -12,6 +12,7 @@ import {
 
 const FEED_LIMIT = 8;
 const HIGHLIGHT = new Set(['PTS', 'REB', 'AST']);
+const SHOT = new Set(['FG', '3PT', 'FT']);
 
 function teamLogo(team) {
   return getTeamLogo(team) || team?.logo || '';
@@ -116,7 +117,7 @@ function CourtPlayer({ player, onOpen }) {
         const val = player.line[index] ?? '—';
         const isZero = val === '0' || val === '0-0';
         return (
-          <td key={col.key} className={`bsp-td${HIGHLIGHT.has(col.key) ? ' bsp-hl' : ''}${isZero ? ' bsp-zero' : ''}`}>
+          <td key={col.key} className={`bsp-td${HIGHLIGHT.has(col.key) ? ' bsp-hl' : ''}${isZero ? ' bsp-zero' : ''}${SHOT.has(col.key) ? ' bsp-shot' : ''}`}>
             {val}
           </td>
         );
@@ -148,7 +149,7 @@ function OnCourt({ sides, onOpen }) {
                     </span>
                   )}
                 </th>
-                {NBA_BOX_COLUMNS.map((col) => <th key={col.key} className="bsp-th">{col.label}</th>)}
+                {NBA_BOX_COLUMNS.map((col) => <th key={col.key} className={`bsp-th${SHOT.has(col.key) ? ' bsp-shot' : ''}`}>{col.label}</th>)}
               </tr>
             </thead>
             <tbody>

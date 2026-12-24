@@ -1,17 +1,19 @@
-/* Same headers, same order, as the NBA box score. */
+/* Same headers, same order, as the NBA box score.
+   Shooting sits right after the main counting stats so a phone
+   can show the line without a long sideways scroll. */
 export const NBA_BOX_COLUMNS = [
   { key: 'MIN', label: 'MIN' },
   { key: 'PTS', label: 'PTS' },
   { key: 'REB', label: 'REB' },
   { key: 'AST', label: 'AST' },
+  { key: 'FG', label: 'FG' },
+  { key: '3PT', label: '3PT' },
+  { key: 'FT', label: 'FT' },
   { key: 'STL', label: 'STL' },
   { key: 'BLK', label: 'BLK' },
   { key: 'TO', label: 'TO' },
   { key: 'OREB', label: 'OREB' },
   { key: 'DREB', label: 'DREB' },
-  { key: 'FG', label: 'FG' },
-  { key: '3PT', label: '3PT' },
-  { key: 'FT', label: 'FT' },
   { key: 'PF', label: 'PF' },
   { key: '+/-', label: '+/-' },
 ];
