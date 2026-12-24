@@ -7215,6 +7215,62 @@ a.nfl-last5-abbr { color: var(--text); }
 .nba-gc-court .bsp-th-player,
 .nba-gc-court .bsp-td-player { min-width: 188px; }
 
+/* Phone gamecast: same compact court line as the box score. */
+@media (max-width: 640px) {
+  .nba-gc-court.bsp-nba {
+    margin-left: -14px;
+    margin-right: -14px;
+    width: calc(100% + 28px);
+    max-width: none;
+  }
+  .nba-gc-court .nba-gc-heading {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .nba-gc-court .bsp-th-player,
+  .nba-gc-court .bsp-td-player {
+    min-width: 146px;
+    width: 146px;
+    max-width: 146px;
+    padding-left: 8px;
+    padding-right: 4px;
+  }
+  .nba-gc-court .bsp-player-headshot {
+    width: 22px;
+    height: 22px;
+  }
+  .nba-gc-court .bsp-player-name,
+  .nba-gc-court .bsp-td {
+    font-size: 12px;
+  }
+  .nba-gc-court .bsp-th-player {
+    font-size: 12px;
+  }
+  .nba-gc-court .bsp-nba-pos,
+  .nba-gc-court .bsp-nba-num {
+    display: none;
+  }
+  .nba-gc-court .bsp-th,
+  .nba-gc-court .bsp-td {
+    padding: 8px 3px;
+  }
+  .nba-gc-court .bsp-th {
+    font-size: 11px;
+  }
+  .nba-gc-court .bsp-shot {
+    min-width: 34px;
+  }
+  .nba-gc-court .nba-gc-teamhead {
+    font-size: 12px;
+    letter-spacing: 0.02em;
+    gap: 6px;
+  }
+  .nba-gc-court .nba-gc-teamhead img {
+    width: 20px;
+    height: 20px;
+  }
+}
+
 /* bs-stat-section: minimal spacing */
 .bs-stat-section { margin: 0; }
 

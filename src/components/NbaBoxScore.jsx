@@ -3,12 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { NBA_BOX_COLUMNS } from '../utils/nbaGamecast';
 
 /* Basketball box score. Headers stay in this order.
-   FT is free throws made-attempted (4-5). TO is turnovers.
-   Shooting sits right after the main counting stats so a phone
-   can show the line without a long sideways scroll. */
-const COLS = ['MIN', 'PTS', 'REB', 'AST', 'FG', '3PT', 'FT', 'STL', 'BLK', 'TO', 'OREB', 'DREB', 'PF', '+/-']
-  .map((key) => NBA_BOX_COLUMNS.find((col) => col.key === key))
-  .filter(Boolean);
+   FT is free throws made-attempted (4-5). TO is turnovers. */
+const COLS = NBA_BOX_COLUMNS;
 const HIGHLIGHT = new Set(['PTS', 'REB', 'AST']);
 const SHOT = new Set(['FG', '3PT', 'FT']);
 

@@ -112,9 +112,9 @@ test('on the court is the active five, with the gamecast stat line', () => {
   assert.equal(player.name, 'A. Davis');
   assert.equal(player.headshot, 'https://img/davis');
   assert.deepEqual(NBA_BOX_COLUMNS.map((col) => col.label), [
-    'MIN', 'PTS', 'REB', 'AST', 'STL', 'BLK', 'TO', 'OREB', 'DREB', 'FG', '3PT', 'FT', 'PF', '+/-',
+    'MIN', 'PTS', 'REB', 'AST', 'FG', '3PT', 'FT', 'STL', 'BLK', 'TO', 'OREB', 'DREB', 'PF', '+/-',
   ]);
-  assert.deepEqual(player.line, ['5', '5', '3', '0', '0', '0', '1', '1', '2', '2-2', '1-1', '0-0', '0', '-7']);
+  assert.deepEqual(player.line, ['5', '5', '3', '0', '2-2', '1-1', '0-0', '0', '0', '1', '1', '2', '0', '-7']);
   assert.equal(player.jersey, '23');
   assert.equal(player.pos, 'F');
 });
