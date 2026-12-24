@@ -13,11 +13,12 @@ import { stampPrediction } from '../utils/modelCall';
 import { countsInScore } from '../utils/scoredProps';
 import { publicReads } from '../utils/readSync';
 
-async function pool(items, limit, fn) {
+async function pool(items, limit, fn, shouldStop) {
   const out = new Array(items.length);
   let next = 0;
   async function worker() {
     while (next < items.length) {
+      if (shouldStop?.()) return;
       const index = next;
       next += 1;
       out[index] = await fn(items[index], index);
@@ -28,18 +29,20 @@ async function pool(items, limit, fn) {
   return out;
 }
 
-async function gradeTrades(userId) {
+async function gradeTrades(userId, shouldStop) {
   const trades = await loadTrades(userId);
   const pending = trades.filter((trade) => !trade.result && trade.gameStart <= Date.now());
   if (!pending.length) return trades;
-  const graded = await pool(pending, 4, async (trade) => {
+  const graded = await pool(pending, 2, async (trade) => {
+    if (shouldStop?.()) return trade;
     if (trade.kind === 'winner' || trade.kind === 'total') {
       const score = await finalScore(trade.league, trade.gameStart, trade.teams).catch(() => ({ status: 'missing' }));
       return gradeMarketTrade(trade, score);
     }
     const stat = await playerResultOnDate(trade.league, trade.player, trade.propType, trade.gameStart).catch(() => ({ status: 'unknown' }));
     return gradeRead(trade, stat);
-  });
+  }, shouldStop);
+  if (shouldStop?.()) return trades;
   const fresh = await loadTrades(userId);
   const byId = new Map(graded.map((trade) => [trade.id, trade]));
   const next = fresh.map((trade) => {
@@ -66,7 +69,7 @@ export async function runPropSync({ userId, force = false, onStatus, onUpdate, s
     onUpdate?.({ reads: nextRows, calibration, trades });
     return { reads: nextRows, calibration, trades };
   };
-  let trades = await gradeTrades(userId);
+  let trades = await gradeTrades(userId, stop);
   let snapshot = publish(trades);
   if (rows.length !== stored.length) await saveReads(userId, rows);
   if (stop()) return snapshot;
@@ -74,12 +77,13 @@ export async function runPropSync({ userId, force = false, onStatus, onUpdate, s
   const pending = rows.filter((row) => !row.result && row.gameStart <= Date.now());
   if (pending.length) {
     let done = 0;
-    const graded = await pool(pending, 6, async (row) => {
+    const graded = await pool(pending, 2, async (row) => {
+      if (stop()) return row;
       const stat = await playerResultOnDate(row.league, row.player, row.propType, row.gameStart).catch(() => ({ status: 'unknown' }));
       done += 1;
       if (done % 10 === 0 || done === pending.length) onStatus?.(`Grading finished games ${done}/${pending.length}…`);
       return gradeRead(row, stat);
-    });
+    }, stop);
     if (stop()) return snapshot;
     const byId = new Map(graded.map((row) => [row.id, row]));
     rows = rows.map((row) => byId.get(row.id) || row);
@@ -95,12 +99,13 @@ export async function runPropSync({ userId, force = false, onStatus, onUpdate, s
   }
 
   let loaded = 0;
-  const withRows = await pool(due, 4, async (game) => {
+  const withRows = await pool(due, 2, async (game) => {
+    if (stop()) return { ...game, rows: [] };
     const props = await loadGameProps(game.key).catch(() => []);
     loaded += 1;
     onStatus?.(`Recording NHL, NFL, and NBA games ${loaded}/${due.length}…`);
     return { ...game, rows: props };
-  });
+  }, stop);
   if (stop()) return snapshot;
 
   const players = [];
@@ -125,12 +130,13 @@ export async function runPropSync({ userId, force = false, onStatus, onUpdate, s
 
   const logs = {};
   let checked = 0;
-  await pool(players, 6, async (player) => {
+  await pool(players, 2, async (player) => {
+    if (stop()) return;
     const result = await recentPlayerLogs(player.league, [player]).catch(() => ({}));
     logs[player.id] = result[player.name] ?? null;
     checked += 1;
     if (checked % 15 === 0 || checked === players.length) onStatus?.(`Checking players ${checked}/${players.length}…`);
-  });
+  }, stop);
   if (stop()) return snapshot;
 
   let roles = [];
@@ -163,10 +169,11 @@ export async function runPropSync({ userId, force = false, onStatus, onUpdate, s
       }
     }
     if (missing.length) onStatus?.('Checking injury reports…');
-    await pool(missing, 4, async (player) => {
+    await pool(missing, 2, async (player) => {
+      if (stop()) return;
       const result = await recentPlayerLogs('nfl', [player]).catch(() => ({}));
       opportunityLogs[player.key] = result[player.name] ?? null;
-    });
+    }, stop);
     if (stop()) return snapshot;
   }
 
@@ -179,10 +186,11 @@ export async function runPropSync({ userId, force = false, onStatus, onUpdate, s
       if (row.opponentAbbr) abbrs.add(`${game.league}|${row.opponentAbbr}`);
     }
   }
-  await pool([...abbrs], 4, async (key) => {
+  await pool([...abbrs], 2, async (key) => {
+    if (stop()) return;
     const [league, abbr] = key.split('|');
     forms[`${league}|${espnAbbr(abbr, league)}`] = await teamRecentGames(league, abbr).catch(() => null);
-  });
+  }, stop);
   const weatherByGame = await loadNflWeather(withRows).catch(() => ({}));
   const injuries = withRows.some((game) => game.league === 'nba')
     ? await loadNbaInjuries().catch(() => [])
