@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { runPropSync } from '../api/propSync';
 import { learnCalibration } from '../utils/propCalibration';
@@ -16,9 +17,15 @@ function mergeTradeSnapshot(current, incoming) {
   return mergeTradeLists(current, incoming);
 }
 
+function propsRoute(pathname) {
+  return pathname === '/props' || pathname.startsWith('/props/') || pathname === '/nhl-points';
+}
+
 export function PropSyncProvider({ children }) {
   const { user } = useAuth();
   const userId = user?.id || '';
+  const { pathname } = useLocation();
+  const propsOpen = propsRoute(pathname);
   const [reads, setReads] = useState(null);
   const [trades, setTrades] = useState(null);
   const [unit, setUnitState] = useState(25);
@@ -29,6 +36,8 @@ export function PropSyncProvider({ children }) {
   const busy = useRef(false);
   const pendingForce = useRef(false);
   const stop = useRef(false);
+  const propsOpenRef = useRef(propsOpen);
+  propsOpenRef.current = propsOpen;
   const tradeLock = useRef(Promise.resolve());
 
   const refresh = useCallback((force = false) => {
@@ -62,8 +71,14 @@ export function PropSyncProvider({ children }) {
       if (!stop.current) setError(err?.message || 'Could not update the prop log.');
     }).finally(() => {
       busy.current = false;
-      if (!stop.current) setWorking(false);
-      if (pendingForce.current && !stop.current) refresh(true);
+      setWorking(false);
+      if (pendingForce.current && propsOpenRef.current) {
+        const again = pendingForce.current;
+        pendingForce.current = false;
+        refresh(again);
+      } else {
+        pendingForce.current = false;
+      }
     });
   }, [userId]);
 
@@ -147,10 +162,32 @@ export function PropSyncProvider({ children }) {
     setUnitState(next);
   }, []);
 
+  // Saved reads are enough for the rest of the site. The full prop sync
+  // searches and downloads a game log for every player on the slate, and
+  // starting that on every page is what made the app stall.
   useEffect(() => {
+    let cancel = false;
+    Promise.all([
+      loadReads(userId),
+      loadScoreboard().catch(() => null),
+    ]).then(([rows, shared]) => {
+      if (cancel) return;
+      const scored = publicReads(shared, rows || []).filter(countsInScore);
+      setReads(scored);
+      setCalibration(learnCalibration(scored));
+    }).catch(() => {});
+    return () => { cancel = true; };
+  }, [userId]);
+
+  useEffect(() => {
+    if (!propsOpen) {
+      stop.current = true;
+      return undefined;
+    }
+    stop.current = false;
     refresh(false);
     return () => { stop.current = true; };
-  }, [refresh]);
+  }, [propsOpen, refresh]);
 
   useEffect(() => {
     if (!userId) return undefined;
