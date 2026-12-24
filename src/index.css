@@ -7974,7 +7974,12 @@ a.nfl-last5-abbr { color: var(--text); }
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
   margin-bottom: 12px;
+}
+.pc-page-header .page-title {
+  white-space: nowrap;
 }
 
 .pc-search-wrap {
@@ -7986,11 +7991,16 @@ a.nfl-last5-abbr { color: var(--text); }
 /* Cards grid — 1 col mobile, 3 col desktop */
 .pc-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+  align-items: stretch;
+}
+.pc-grid > * {
+  display: flex;
+  min-width: 0;
 }
 @media (min-width: 1024px) {
-  .pc-grid { grid-template-columns: repeat(4, 1fr); }
+  .pc-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 /* Individual card — matches mlbc-card style */
@@ -8003,6 +8013,8 @@ a.nfl-last5-abbr { color: var(--text); }
   display: flex;
   flex-direction: column;
   gap: 0;
+  width: 100%;
+  height: 100%;
 }
 
 /* Card controls */
@@ -8159,10 +8171,11 @@ a.nfl-last5-abbr { color: var(--text); }
 /* Stats grid — wraps to multiple rows so nothing gets clipped */
 .pc-stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(30px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px 0;
   border-top: 1px solid var(--border);
   padding: 6px 6px 8px;
+  margin-top: auto;
 }
 .pc-stat-cell {
   display: flex;
@@ -8180,7 +8193,10 @@ a.nfl-last5-abbr { color: var(--text); }
   font-weight: 700;
   color: var(--text);
   font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  text-align: center;
   white-space: nowrap;
+  max-width: 100%;
 }
 .pc-stat-lbl {
   font-size: 7px;
