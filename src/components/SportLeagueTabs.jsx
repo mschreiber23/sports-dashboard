@@ -1,4 +1,5 @@
 import { isSoccer, readLastSoccerLeague, rememberSoccerLeague, SOCCER_LEAGUES } from '../utils/soccerLeagues';
+import useSoccerEnabled from '../hooks/useSoccerEnabled';
 
 const BASE_SPORTS = [
   { key: 'mlb', label: 'MLB' },
@@ -21,7 +22,8 @@ function TabLabel({ label, count }) {
 }
 
 export default function SportLeagueTabs({ activeSport, onChange, gameCount = null }) {
-  const soccer = isSoccer(activeSport);
+  const soccerOn = useSoccerEnabled();
+  const soccer = soccerOn && isSoccer(activeSport);
   const showCount = Number.isFinite(gameCount);
 
   const pick = (sport) => {
@@ -42,13 +44,15 @@ export default function SportLeagueTabs({ activeSport, onChange, gameCount = nul
             <TabLabel label={sport.label} count={showCount && activeSport === sport.key ? gameCount : null} />
           </button>
         ))}
-        <button
-          type="button"
-          className={`ts-tab ${soccer ? 'ts-tab-active' : ''}`}
-          onClick={() => pick(soccer ? activeSport : readLastSoccerLeague())}
-        >
-          Soccer
-        </button>
+        {soccerOn && (
+          <button
+            type="button"
+            className={`ts-tab ${soccer ? 'ts-tab-active' : ''}`}
+            onClick={() => pick(soccer ? activeSport : readLastSoccerLeague())}
+          >
+            Soccer
+          </button>
+        )}
       </div>
       {soccer && (
         <div className="scores-sport-tabs soccer-league-tabs">

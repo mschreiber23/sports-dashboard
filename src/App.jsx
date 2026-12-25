@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { HashRouter, Route, useLocation, matchPath, Link } from 'react-router-dom';
+import { HashRouter, Navigate, Route, useLocation, useParams, matchPath, Link } from 'react-router-dom';
 import HistoryPages from './components/HistoryPages';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { FavoritesProvider, useFavorites } from './context/FavoritesContext';
@@ -8,6 +8,8 @@ import { BottomNav, TopNav } from './components/Nav';
 import EdgeScrollbar from './components/EdgeScrollbar';
 import InstallBanner from './components/InstallBanner';
 import NhlCloseWatcher from './components/NhlCloseWatcher';
+import useSoccerEnabled from './hooks/useSoccerEnabled';
+import { isSoccer } from './utils/soccerLeagues';
 import MyTeams from './components/MyTeams';
 import PlayerRoster from './components/PlayerRoster';
 import TodaysScores from './components/TodaysScores';
@@ -102,6 +104,13 @@ function AppShell({ userId }) {
   );
 }
 
+function SoccerRoute({ children }) {
+  const { sport } = useParams();
+  const soccerOn = useSoccerEnabled();
+  if (isSoccer(sport) && !soccerOn) return <Navigate to="/" replace />;
+  return children;
+}
+
 function appRoutes() {
   return (
     <>
@@ -111,7 +120,7 @@ function appRoutes() {
       <Route path="/leaders"   element={<main className="main"><LeadersPage /></main>} />
       <Route path="/me"        element={<main className="main"><ProfilePage /></main>} />
       <Route path="/player/milb/:playerId"             element={<main className="main"><MiLBPlayerPage /></main>} />
-      <Route path="/player/:sport/:playerId"          element={<main className="main"><PlayerPage /></main>} />
+      <Route path="/player/:sport/:playerId"          element={<main className="main"><SoccerRoute><PlayerPage /></SoccerRoute></main>} />
       <Route path="/statcast/mlb/:playerId"            element={<main className="main"><StatcastPage /></main>} />
       <Route path="/dfs"                               element={<main className="main"><DFSPage /></main>} />
       <Route path="/demo/nhl"                          element={<main className="main"><NhlDemoPage /></main>} />
@@ -119,8 +128,8 @@ function appRoutes() {
       <Route path="/rankings"                          element={<main className="main"><RankingsPage /></main>} />
       <Route path="/players"                           element={<main className="main"><PlayersPage /></main>} />
       <Route path="/teams"                             element={<main className="main"><TeamsPage /></main>} />
-      <Route path="/boxscore/:sport/:gameId"           element={<main className="main"><BoxScorePage /></main>} />
-      <Route path="/team/:sport/:teamId"               element={<main className="main"><TeamPage /></main>} />
+      <Route path="/boxscore/:sport/:gameId"           element={<main className="main"><SoccerRoute><BoxScorePage /></SoccerRoute></main>} />
+      <Route path="/team/:sport/:teamId"               element={<main className="main"><SoccerRoute><TeamPage /></SoccerRoute></main>} />
       <Route path="/milb"                              element={<main className="main"><MiLBPage /></main>} />
       <Route path="/props"                             element={<main className="main"><PropsPage /></main>} />
       <Route path="/nhl-points"                        element={<main className="main"><NhlPointsPage /></main>} />

@@ -1,3 +1,5 @@
+import { visibleSport } from './soccerPref.js';
+
 // The sport the user last had open. Leaders, scores, and the ticker share it.
 
 const KEY = 'shribely_last_sport_v1';
@@ -12,10 +14,12 @@ function known(value) {
 
 export function readLastSport() {
   try {
-    return known(localStorage.getItem(KEY))
+    return visibleSport(
+      known(localStorage.getItem(KEY))
       || known(localStorage.getItem(TICKER_KEY))
       || known(localStorage.getItem(SCORES_KEY))
-      || 'mlb';
+      || 'mlb',
+    );
   } catch {
     return 'mlb';
   }

@@ -4,6 +4,8 @@ import { getStandings, getTeamLogo, getTeamLogoFallback } from '../api/espn';
 import { readLastSport, rememberSport } from '../utils/lastSport';
 import SportLeagueTabs from '../components/SportLeagueTabs';
 import { isSoccer, SOCCER_KEYS } from '../utils/soccerLeagues';
+import { useVisibleSport } from '../hooks/useSoccerEnabled';
+import { soccerEnabled } from '../utils/soccerPref';
 
 /* ── View configs ──────────────────────────────────── */
 const VIEWS = {
@@ -523,6 +525,7 @@ function SportStandings({ sport, view }) {
 export default function StandingsPage() {
   const [activeSport, setActiveSport] = useState(() => readLastSport());
   const [activeViewIdx, setActiveViewIdx] = useState(0);
+  useVisibleSport(activeSport, setActiveSport);
 
   const views = VIEWS[activeSport] || VIEWS.mlb;
   const activeView = views[activeViewIdx] || views[0];
@@ -535,7 +538,7 @@ export default function StandingsPage() {
 
   useEffect(() => {
     const onSport = (event) => {
-      if (event.detail && (VIEWS[event.detail] || isSoccer(event.detail)) && event.detail !== activeSport) {
+      if (event.detail && (VIEWS[event.detail] || isSoccer(event.detail)) && event.detail !== activeSport && !(isSoccer(event.detail) && !soccerEnabled())) {
         setActiveSport(event.detail);
         setActiveViewIdx(0);
       }

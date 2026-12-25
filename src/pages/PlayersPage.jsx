@@ -2,6 +2,8 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useRecentPlayers } from '../context/RecentPlayersContext';
 import { isSoccer, soccerLeague, sportForSearchAthlete } from '../utils/soccerLeagues';
+import useSoccerEnabled from '../hooks/useSoccerEnabled';
+import { soccerEnabled } from '../utils/soccerPref';
 
 const ESPN_SEARCH = 'https://site.api.espn.com/apis/search/v2';
 
@@ -106,6 +108,8 @@ export default function PlayersPage() {
   const [loading, setLoading]     = useState(false);
   const [sportFilter, setSportFilter] = useState('all');
   const { players: viewed, record, remove, clear, refresh } = useRecentPlayers();
+  const soccerOn = useSoccerEnabled();
+  const shownViewed = viewed.filter((player) => soccerOn || !isSoccer(player.sport));
   const inputRef = useRef(null);
   const debounceRef = useRef(null);
 
@@ -125,7 +129,7 @@ export default function PlayersPage() {
         const players = (await Promise.all(contents.map(async (p) => {
           const athleteId = extractAthleteId(p.uid);
           const sport = await sportForSearchAthlete(p);
-          if (!athleteId || !sport) return null;
+          if (!athleteId || !sport || (!soccerEnabled() && isSoccer(sport))) return null;
           return {
             id: athleteId,
             sport,
@@ -173,7 +177,10 @@ export default function PlayersPage() {
       ? results.filter((r) => isSoccer(r.sport))
       : results.filter((r) => r.sport === sportFilter);
 
-  const sports = ['mlb', 'nba', 'nfl', 'nhl', 'soccer'];
+  const sports = soccerOn ? ['mlb', 'nba', 'nfl', 'nhl', 'soccer'] : ['mlb', 'nba', 'nfl', 'nhl'];
+  useEffect(() => {
+    if (!soccerOn && sportFilter === 'soccer') setSportFilter('all');
+  }, [soccerOn, sportFilter]);
   const isSearching = query.trim().length > 0;
 
   return (
@@ -181,7 +188,7 @@ export default function PlayersPage() {
       {/* Header */}
       <div className="players-header">
         <div className="players-title">Player Search</div>
-        <div className="players-subtitle">Search MLB, NBA, NFL, NHL, and European soccer players</div>
+        <div className="players-subtitle">{soccerOn ? 'Search MLB, NBA, NFL, NHL, and European soccer players' : 'Search MLB, NBA, NFL, and NHL players'}</div>
       </div>
 
       {/* Search bar */}
@@ -248,11 +255,11 @@ export default function PlayersPage() {
 
       {/* Recently viewed — show when not actively searching */}
       {!isSearching && (
-        <ViewedGrid players={viewed} onClear={handleClearViewed} onRemoveOne={handleRemoveOneViewed} />
+        <ViewedGrid players={shownViewed} onClear={handleClearViewed} onRemoveOne={handleRemoveOneViewed} />
       )}
 
       {/* Empty state */}
-      {!isSearching && viewed.length === 0 && (
+      {!isSearching && shownViewed.length === 0 && (
         <div className="players-empty">
           <div className="players-empty-icon">🏆</div>
           <div className="players-empty-title">Search for any player</div>

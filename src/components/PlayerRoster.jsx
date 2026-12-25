@@ -2,7 +2,9 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { useFavorites } from '../context/FavoritesContext';
 import PlayerCard from './PlayerCard';
 import { SPORTS } from '../api/espn';
-import { sportForSearchAthlete } from '../utils/soccerLeagues';
+import { isSoccer, sportForSearchAthlete } from '../utils/soccerLeagues';
+import useSoccerEnabled from '../hooks/useSoccerEnabled';
+import { soccerEnabled } from '../utils/soccerPref';
 
 const ESPN_SEARCH = 'https://site.api.espn.com/apis/search/v2';
 const SPORT_COLORS = { mlb: '#e74c3c', nba: '#f39c12', nfl: '#27ae60', nhl: '#3498db' };
@@ -14,6 +16,8 @@ function extractAthleteId(uid = '') {
 
 export default function PlayerRoster({ editMode = false, setEditMode }) {
   const { favorites, addPlayer, removePlayer, reorderPlayer, togglePlayerVisibility } = useFavorites();
+  const soccerOn = useSoccerEnabled();
+  const shownPlayers = favorites.players.filter((player) => soccerOn || !isSoccer(player.sport));
 
   const [showPicker, setShowPicker] = useState(false);
   const [query, setQuery]           = useState('');
@@ -38,7 +42,7 @@ export default function PlayerRoster({ editMode = false, setEditMode }) {
         const players = (await Promise.all(contents.map(async (p) => {
           const athleteId = extractAthleteId(p.uid);
           const sport = await sportForSearchAthlete(p);
-          if (!athleteId || !sport) return null;
+          if (!athleteId || !sport || (!soccerEnabled() && isSoccer(sport))) return null;
           return {
             id:          athleteId,
             sport,
@@ -88,7 +92,7 @@ export default function PlayerRoster({ editMode = false, setEditMode }) {
             <input
               ref={inputRef}
               className="pr-search-input"
-              placeholder="Search any MLB, NBA, NFL, NHL, or soccer player…"
+              placeholder={soccerOn ? 'Search any MLB, NBA, NFL, NHL, or soccer player…' : 'Search any MLB, NBA, NFL, or NHL player…'}
               value={query}
               onChange={handleQueryChange}
             />
@@ -151,7 +155,7 @@ export default function PlayerRoster({ editMode = false, setEditMode }) {
       {editMode && (
         <div className="edit-panel">
           <div className="edit-panel-label">Tap — to remove · use arrows to reorder</div>
-          {favorites.players.map((player, idx) => (
+          {shownPlayers.map((player, idx) => (
             <div key={player.id} className={`edit-team-row ${player.hidden ? 'edit-row-hidden' : ''}`}>
               <button className="edit-remove-btn" onClick={() => removePlayer(player.id)} title="Remove">−</button>
               <div className="edit-team-info">
@@ -176,8 +180,18 @@ export default function PlayerRoster({ editMode = false, setEditMode }) {
                   {player.hidden ? '👁‍🗨' : '👁'}
                 </button>
                 <div className="edit-reorder-btns">
-                  <button className="edit-reorder-btn" onClick={() => reorderPlayer(idx, idx - 1)} disabled={idx === 0}>▲</button>
-                  <button className="edit-reorder-btn" onClick={() => reorderPlayer(idx, idx + 1)} disabled={idx === favorites.players.length - 1}>▼</button>
+                  <button className="edit-reorder-btn" onClick={() => {
+                    const from = favorites.players.findIndex((entry) => entry.id === player.id);
+                    const neighbor = shownPlayers[idx - 1];
+                    const to = favorites.players.findIndex((entry) => entry.id === neighbor?.id);
+                    if (from >= 0 && to >= 0) reorderPlayer(from, to);
+                  }} disabled={idx === 0}>▲</button>
+                  <button className="edit-reorder-btn" onClick={() => {
+                    const from = favorites.players.findIndex((entry) => entry.id === player.id);
+                    const neighbor = shownPlayers[idx + 1];
+                    const to = favorites.players.findIndex((entry) => entry.id === neighbor?.id);
+                    if (from >= 0 && to >= 0) reorderPlayer(from, to);
+                  }} disabled={idx === shownPlayers.length - 1}>▼</button>
                 </div>
               </div>
             </div>
@@ -185,18 +199,18 @@ export default function PlayerRoster({ editMode = false, setEditMode }) {
         </div>
       )}
 
-      {favorites.players.length === 0 && !showPicker && !editMode && (
+      {shownPlayers.length === 0 && !showPicker && !editMode && (
         <div className="onboarding-prompt">
           <div className="onboarding-icon">⭐</div>
           <div className="onboarding-title">Add a favorite player</div>
-          <div className="onboarding-sub">Track season stats and game logs for players in MLB, NBA, NFL, NHL, and European soccer.</div>
+          <div className="onboarding-sub">{soccerOn ? 'Track season stats and game logs for players in MLB, NBA, NFL, NHL, and European soccer.' : 'Track season stats and game logs for players in MLB, NBA, NFL, and NHL.'}</div>
           <button className="btn-primary" onClick={() => { setEditMode?.(true); setShowPicker(true); }}>+ Add Your First Player</button>
         </div>
       )}
 
       {!editMode && (
         <div className="players-grid">
-          {favorites.players.filter((p) => !p.hidden).map((player) => (
+          {shownPlayers.filter((p) => !p.hidden).map((player) => (
             <PlayerCard key={player.id} player={player} sport={player.sport} />
           ))}
         </div>

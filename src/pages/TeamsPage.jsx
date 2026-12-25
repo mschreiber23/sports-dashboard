@@ -4,6 +4,8 @@ import { searchTeams } from '../api/espn';
 import { readLastSport, rememberSport } from '../utils/lastSport';
 import SportLeagueTabs from '../components/SportLeagueTabs';
 import { isSoccer, soccerLeague } from '../utils/soccerLeagues';
+import { useVisibleSport } from '../hooks/useSoccerEnabled';
+import useSoccerEnabled from '../hooks/useSoccerEnabled';
 
 const VIEWED_KEY = 'shribely_viewed_teams';
 const MAX_VIEWED = 16;
@@ -91,6 +93,8 @@ function ViewedTeams({ teams, onClear }) {
 export default function TeamsPage() {
   const navigate = useNavigate();
   const [activeSport, setActiveSport] = useState(() => readLastSport());
+  const soccerOn = useSoccerEnabled();
+  useVisibleSport(activeSport, setActiveSport);
   const [teams, setTeams]             = useState({});  // sport → team[]
   const [query, setQuery]             = useState('');
   const [viewed, setViewed]           = useState(loadViewed);
@@ -133,7 +137,7 @@ export default function TeamsPage() {
       {/* Header */}
       <div className="players-header">
         <div className="players-title">Teams</div>
-        <div className="players-subtitle">Browse MLB, NBA, NFL, NHL, and European soccer teams</div>
+        <div className="players-subtitle">{soccerOn ? 'Browse MLB, NBA, NFL, NHL, and European soccer teams' : 'Browse MLB, NBA, NFL, and NHL teams'}</div>
       </div>
 
       <SportLeagueTabs

@@ -4,6 +4,8 @@ import { getScoreboard, SPORTS } from '../api/espn';
 import { readLastSport, rememberSport } from '../utils/lastSport';
 import SportLeagueTabs from '../components/SportLeagueTabs';
 import { isSoccer } from '../utils/soccerLeagues';
+import { useVisibleSport } from '../hooks/useSoccerEnabled';
+import { soccerEnabled } from '../utils/soccerPref';
 import { useFavorites } from '../context/FavoritesContext';
 import { MlbPreCard, MlbLiveCard, MlbFinalCard, SportPreCard, SportLiveCard, SportFinalCard, NhlFinalCard, NhlLiveCard } from '../components/TeamRow';
 import { adaptColorForDarkBg } from '../utils/colorUtils';
@@ -65,11 +67,12 @@ export default function ScoresPage() {
     rememberSport(sport);
     setActiveSport(sport);
   };
+  useVisibleSport(activeSport, setActiveSport);
 
   useEffect(() => {
     const onSport = (event) => {
       const next = event.detail;
-      if (!next || next === activeSport) return;
+      if (!next || next === activeSport || (isSoccer(next) && !soccerEnabled())) return;
       try { localStorage.setItem(SCORES_SPORT_KEY, next); } catch {}
       setActiveSport(next);
     };

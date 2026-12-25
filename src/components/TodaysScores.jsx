@@ -9,6 +9,8 @@ import { getNflWeekGames, getNflWeekInfo, getNflWeekLabel } from '../api/nfl';
 import useSportsDaySelection from '../hooks/useSportsDay';
 import { easternCalendarDate, easternCalendarStr, formatSportsDateLabel, sameDay, sportsDayStr, toDateStr } from '../utils/sportsDay';
 import { isSoccer, SOCCER_LEAGUES } from '../utils/soccerLeagues';
+import { useVisibleSport } from '../hooks/useSoccerEnabled';
+import { soccerEnabled } from '../utils/soccerPref';
 import { finalStatusLabel } from './TeamRow';
 import { nflScoreSituation } from '../utils/nflScoreSituation';
 import { formatClock, isPeriodBreak, nhlClockLine, shownClock, syncLiveClocks, withLiveClock } from '../utils/liveClock';
@@ -399,10 +401,11 @@ export default function TodaysScores({ compact = false, onCollapse }) {
     rememberSport(sport);
     setActiveSport(sport);
   };
+  const soccerOn = useVisibleSport(activeSport, setActiveSport);
 
   useEffect(() => {
     const onSport = (event) => {
-      if (event.detail && event.detail !== activeSport) setActiveSport(event.detail);
+      if (event.detail && event.detail !== activeSport && !(isSoccer(event.detail) && !soccerEnabled())) setActiveSport(event.detail);
     };
     window.addEventListener('shribely-sport', onSport);
     return () => window.removeEventListener('shribely-sport', onSport);
@@ -568,7 +571,7 @@ export default function TodaysScores({ compact = false, onCollapse }) {
             {sportOrder.filter((s) => SPORTS[s] && !isSoccer(s)).map((s) => (
               <option key={s} value={s}>{SPORTS[s]?.label}</option>
             ))}
-            {SOCCER_LEAGUES.map((league) => (
+            {soccerOn && SOCCER_LEAGUES.map((league) => (
               <option key={league.key} value={league.key}>{league.label}</option>
             ))}
           </select>

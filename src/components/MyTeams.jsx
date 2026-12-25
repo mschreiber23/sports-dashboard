@@ -5,6 +5,9 @@ import { SPORTS } from '../api/espn';
 import useSportsDaySelection from '../hooks/useSportsDay';
 import { formatSportsDateLabel, sportsDayDate, toDateStr, toIsoDate } from '../utils/sportsDay';
 import { keptHideFlags, omittedFavorites } from '../utils/homeTeamBoard';
+import { isSoccer } from '../utils/soccerLeagues';
+import useSoccerEnabled from '../hooks/useSoccerEnabled';
+import { soccerEnabled } from '../utils/soccerPref';
 
 const SLUG_TO_SPORT = {
   mlb:'mlb', nba:'nba', nfl:'nfl', nhl:'nhl',
@@ -22,6 +25,7 @@ function extractTeamId(uid = '') {
 
 export default function MyTeams({ editMode = false, setEditMode }) {
   const { favorites, addTeam, removeTeam, reorderTeam } = useFavorites();
+  const soccerOn = useSoccerEnabled();
   const [showPicker, setShowPicker] = useState(false);
 
   // Date navigation. "Today" keeps the previous slate until noon Eastern.
@@ -54,10 +58,11 @@ export default function MyTeams({ editMode = false, setEditMode }) {
   }, []);
 
   const isManuallyHidden = (teamId, sport) => manuallyHidden[`${sport}-${teamId}`] === true;
-  const boardTeams = favorites.teams.filter((ft) => ft.sport !== 'milb');
-  const boardTeamsRef = useRef(boardTeams);
-  boardTeamsRef.current = boardTeams;
-  const favoriteKey = boardTeams.map((ft) => `${ft.sport}-${ft.team.id}`).join('|');
+  const savedTeams = favorites.teams.filter((ft) => ft.sport !== 'milb');
+  const boardTeams = savedTeams.filter((ft) => soccerOn || !isSoccer(ft.sport));
+  const savedTeamsRef = useRef(savedTeams);
+  savedTeamsRef.current = savedTeams;
+  const favoriteKey = savedTeams.map((ft) => `${ft.sport}-${ft.team.id}`).join('|');
 
   // Team search state
   const [teamQuery, setTeamQuery]         = useState('');
@@ -76,7 +81,7 @@ export default function MyTeams({ editMode = false, setEditMode }) {
     setManuallyHidden((prev) => {
       // Favorites can still be the empty local cache while the account list
       // loads. Don't throw away a real hide flag in that gap.
-      const loaded = boardTeamsRef.current;
+      const loaded = savedTeamsRef.current;
       if (!loaded.length && Object.values(prev).some((value) => value === true)) return prev;
       const next = keptHideFlags(loaded, prev);
       const prevKeys = Object.keys(prev);
@@ -103,7 +108,7 @@ export default function MyTeams({ editMode = false, setEditMode }) {
         const items = (teamResult?.contents || []).map(t => {
           const id = extractTeamId(t.uid || '');
           const sport = SLUG_TO_SPORT[(t.defaultLeagueSlug || t.sport || '').toLowerCase()];
-          if (!id || !sport) return null;
+          if (!id || !sport || (!soccerEnabled() && isSoccer(sport))) return null;
           const logo = t.image?.defaultDark || t.image?.default || '';
           return { id, sport, displayName: t.displayName, logo };
         }).filter(Boolean);
@@ -195,7 +200,7 @@ export default function MyTeams({ editMode = false, setEditMode }) {
           <input
             ref={searchInputRef}
             className="search-input"
-            placeholder="Search any team across MLB, NBA, NFL, NHL, and soccer…"
+            placeholder={soccerOn ? 'Search any team across MLB, NBA, NFL, NHL, and soccer…' : 'Search any team across MLB, NBA, NFL, and NHL…'}
             value={teamQuery}
             onChange={handleQueryChange}
           />
@@ -225,7 +230,7 @@ export default function MyTeams({ editMode = false, setEditMode }) {
       {editMode && (
         <div className="edit-panel">
           <div className="edit-panel-label">Tap — to remove a team</div>
-          {favorites.teams.filter(ft => ft.sport !== 'milb').map(({ sport, team }, idx, visible) => {
+          {boardTeams.map(({ sport, team }, idx, visible) => {
             const hidden = isManuallyHidden(team.id, sport);
             return (
               <div key={`${sport}-${team.id}`} className={`edit-team-row${hidden ? ' edit-team-row-hidden' : ''}`}>
@@ -268,7 +273,7 @@ export default function MyTeams({ editMode = false, setEditMode }) {
               </div>
             );
           })}
-          {favorites.teams.length === 0 && (
+          {boardTeams.length === 0 && (
             <div className="loading-text" style={{ padding: '12px 0' }}>No teams added yet.</div>
           )}
         </div>
@@ -277,11 +282,11 @@ export default function MyTeams({ editMode = false, setEditMode }) {
 
       {/* Date navigation moved inline into section-header */}
 
-      {favorites.teams.length === 0 && !showPicker && !editMode && (
+      {boardTeams.length === 0 && !showPicker && !editMode && (
         <div className="onboarding-prompt">
           <div className="onboarding-icon">🏆</div>
           <div className="onboarding-title">Add your favorite teams</div>
-          <div className="onboarding-sub">Add teams from MLB, NBA, NFL, NHL, and European soccer to follow their scores and standings.</div>
+          <div className="onboarding-sub">{soccerOn ? 'Add teams from MLB, NBA, NFL, NHL, and European soccer to follow their scores and standings.' : 'Add teams from MLB, NBA, NFL, and NHL to follow their scores and standings.'}</div>
           <button className="btn-primary" onClick={() => setShowPicker(true)}>+ Add Your First Team</button>
         </div>
       )}
