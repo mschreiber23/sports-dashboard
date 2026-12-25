@@ -3,6 +3,9 @@ import { useAuth } from '../context/AuthContext';
 import { useFavorites } from '../context/FavoritesContext';
 import { adaptColorForDarkBg } from '../utils/colorUtils';
 import NhlAlertSetting from '../components/NhlAlertSetting';
+import SoccerSetting from '../components/SoccerSetting';
+import useSoccerEnabled from '../hooks/useSoccerEnabled';
+import { isSoccer } from '../utils/soccerLeagues';
 
 function darkUrl(url) {
   if (!url) return url;
@@ -13,9 +16,10 @@ export default function ProfilePage() {
   const { user, signOut } = useAuth();
   const { favorites } = useFavorites();
   const navigate = useNavigate();
+  const soccerOn = useSoccerEnabled();
 
-  const teams   = favorites.teams   || [];
-  const players = favorites.players || [];
+  const teams   = (favorites.teams   || []).filter((entry) => soccerOn || !isSoccer(entry.sport));
+  const players = (favorites.players || []).filter((player) => soccerOn || !isSoccer(player.sport));
 
   return (
     <div className="page-content">
@@ -28,6 +32,7 @@ export default function ProfilePage() {
         </div>
       </div>
 
+      <SoccerSetting />
       <NhlAlertSetting />
 
       {/* Favorite Teams */}

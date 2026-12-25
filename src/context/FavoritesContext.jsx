@@ -1,5 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabase';
+import { isSoccer } from '../utils/soccerLeagues';
+import { soccerEnabled } from '../utils/soccerPref';
 
 const FavoritesContext = createContext(null);
 
@@ -159,7 +161,7 @@ export function FavoritesProvider({ children, userId }) {
     setFavorites((f) => {
       const teams = [...f.teams];
       const visibleIdxs = teams
-        .map((t, i) => (t.sport !== 'milb' ? i : -1))
+        .map((t, i) => (t.sport !== 'milb' && (soccerEnabled() || !isSoccer(t.sport)) ? i : -1))
         .filter((i) => i >= 0);
       const pos = visibleIdxs.findIndex((i) => String(teams[i].team.id) === String(teamId) && teams[i].sport === sport);
       const targetPos = pos + dir;
